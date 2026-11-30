@@ -1,8 +1,8 @@
-Results for [quarto.org](https://quarto.org) at commit [`916b863e5`](https://github.com/quarto-dev/quarto-web/tree/916b863e52c0d10ab3fced896a0fce43e6aac191), scanned November 23, 2026.
+Results for [quarto.org](https://quarto.org) at commit [`5a5926106`](https://github.com/quarto-dev/quarto-web/tree/5a592610634ad0c104037f449d89dc3a6d897819), scanned November 30, 2026.
 
 # axe site audit
 
-376 pages · 1426/1426 cells ok · axe-core 4.10.3 · Quarto 1.12.3 · generated 2026-11-23T06:23:59.827Z
+376 pages · 1426/1426 cells ok · axe-core 4.10.3 · Quarto 1.12.3 · generated 2026-11-30T06:34:09.558Z
 
 > **Partial scan** (`--exclude docs/get-started/*/index.html,docs/manuscripts/authoring/index.html`) — counts describe this subset, not the whole site. A one-page rescan proves an instance is gone, not that the finding is fixed on other pages.
 
