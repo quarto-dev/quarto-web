@@ -45,9 +45,6 @@ local references_ids_set = {}
 --- @type table<string, boolean> Set of citation IDs forced to be treated as mentions
 local force_mentions_set = {}
 
---- @type boolean Whether the filter is enabled for this document
-local is_enabled = true
-
 --- @type boolean Whether to show visible platform badges
 local show_platform_badge = true
 
@@ -245,7 +242,6 @@ local function reset_state()
   repository_name = nil
   base_url = 'https://github.com'
   force_mentions_set = {}
-  is_enabled = true
   show_platform_badge = true
   badge_position = 'after'
   badge_background_colour = '#c3c3c3'
@@ -410,10 +406,6 @@ local function get_repository(meta)
   -- render in a batch does not bleed into this one.
   reset_state()
 
-  -- After the reset and before the first option read, so that every option this
-  -- pass goes on to read has already been reported on.
-  checker:options(meta)
-
   -- Allow opt-out at the document level for drafts, templates, or any
   -- document where automatic link rewriting is undesirable. The navbar
   -- widget is gated independently so a site can run widget-only with
@@ -425,7 +417,7 @@ local function get_repository(meta)
   -- The schema decides each of these, so `enabled: no` turns the filter off.
   -- Reading the document itself treated every spelling but `false` as true,
   -- and treated every spelling but `true` as false one flag over.
-  is_enabled = checker:option('enabled') ~= false
+  local is_enabled = checker:enabled()
   if not is_enabled and not widget_enabled then
     return meta
   end
@@ -591,9 +583,6 @@ end
 --- @return pandoc.Pandoc The document (unchanged)
 local function get_references(doc)
   references_ids_set = {}
-  if not is_enabled then
-    return doc
-  end
   local source = doc
   local bibliography = doc.meta.bibliography
   if bibliography and quarto.doc.is_format('typst') then
@@ -688,9 +677,6 @@ end
 --- @param cite pandoc.Cite The citation element
 --- @return pandoc.Cite|pandoc.Inlines The original citation or the mention inlines
 local function process_mentions(cite)
-  if not is_enabled then
-    return cite
-  end
   local config = get_platform_config(platform)
   if not config then
     return cite
@@ -1032,9 +1018,6 @@ end
 --- @param elem pandoc.Str The string element to process
 --- @return pandoc.Str|pandoc.Link|pandoc.List The original element, a link, or a list of inlines
 local function process_gitlink(elem)
-  if not is_enabled then
-    return elem
-  end
   if not platform or not base_url or str.is_empty(platform) then
     return elem
   end
@@ -1119,9 +1102,6 @@ end
 --- @param elem table Block element containing inline content
 --- @return table The modified element
 local function process_inlines(elem)
-  if not is_enabled then
-    return elem
-  end
   if elem.content and platform == "bitbucket" then
     elem.content = bitbucket.process_inlines(elem.content, base_url, repository_name, create_platform_link)
   end
@@ -1188,7 +1168,7 @@ end
 --- @param elem pandoc.Link The link element to process
 --- @return pandoc.Link|pandoc.Str The original link, a retitled link, or the unwrapped URL
 local function process_link(elem)
-  if not is_enabled or not normalize_links then
+  if not normalize_links then
     return elem
   end
 
@@ -1271,11 +1251,13 @@ end
 --- 4. Process link elements to shorten URLs used as link text
 --- 5. Process string elements for Git hosting patterns
 --- 6. Process citations for Git hosting mentions
-return {
+--- `Meta` stays ungated, so the navbar widget is set up with `enabled: false`
+--- and `widget.enabled: true`. Every other pass runs only when `enabled` is on.
+return check.guard(checker, {
   { Meta = get_repository },
   { Pandoc = get_references },
   { Plain = process_inlines, Para = process_inlines },
   envelope_safe_pass({ Link = process_link }),
   envelope_safe_pass({ Str = process_gitlink_topdown }),
   envelope_safe_pass({ Cite = process_mentions })
-}
+}, { ungated = { 'Meta' } })

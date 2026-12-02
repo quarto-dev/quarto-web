@@ -3,7 +3,7 @@
 --- @license MIT
 --- @copyright 2026 Mickaël Canouil
 --- @author Mickaël Canouil
---- @version 2.5.0
+--- @version 2.6.0
 ---
 --- Implements the v2 extension schema vocabulary published at
 --- <https://m.canouil.dev/quarto-wizard/assets/schema/v2/extension-schema.json>.
@@ -184,6 +184,28 @@ local function _is_array(value)
     count = count + 1
   end
   return count == #value
+end
+
+--- Report whether a value can name the metadata key of an extension's options.
+--- `extensions` and `format` are refused because Quarto already gives them a
+--- meaning at the top level of the metadata.
+--- @param value any Value to inspect
+--- @return boolean True when the value is a usable options key
+local function _is_options_key(value)
+  return type(value) == 'string'
+    and value:match('^[A-Za-z][A-Za-z0-9_%-]*$') ~= nil
+    and value ~= 'extensions'
+    and value ~= 'format'
+end
+
+--- Report whether a metadata value is a map.
+--- Pandoc delivers a YAML map as a plain table, a list as `List` and a
+--- string as `Inlines`, so only the `table` kind can hold options.
+--- @param value any Metadata value
+--- @return boolean True when the value is a map
+local function _is_meta_map(value)
+  return _env.pandoc_type(value) == 'table'
+    and (next(value) == nil or not _is_array(value))
 end
 
 --- Read a key from a map, accepting the hyphen and underscore spellings.
@@ -2357,18 +2379,43 @@ end
 --- that returns instead of unwinding, so raising here would let a caller
 --- carry on with a nil schema and fail later somewhere unrelated.
 ---
+--- `optionsKey` names the top-level metadata key that holds the options.
+--- A value that is not a valid metadata key, or that is `extensions` or
+--- `format`, is reported once and dropped, so the options are read from
+--- `extensions.<name>` as if the schema had no `optionsKey`.
+--- The keyword belongs to the v2 vocabulary, so a schema that does not declare
+--- the v2 `$schema` has it dropped with a warning.
+---
 --- @param filename string|nil Path to the schema file (defaults to '_schema.yml')
---- @return table|nil schema Schema with {['$schema'], options, shortcodes, formats, projects, attributes, classes, cells}
+--- @return table|nil schema Schema with {['$schema'], optionsKey, options, shortcodes, formats, projects, attributes, classes, cells}
 --- @return string|nil err Why the schema could not be read
 --- @usage local schema, err = M.load_schema('_schema.yml')
 function M.load_schema(filename)
-  local raw, err = _parse_yaml_file(filename or '_schema.yml')
+  filename = filename or '_schema.yml'
+  local raw, err = _parse_yaml_file(filename)
   if err then
     return nil, err
   end
 
+  local options_key = raw.optionsKey
+  local declared = type(raw['$schema']) == 'string' and raw['$schema']:gsub('/+$', '') or nil
+  if options_key ~= nil and declared ~= M.SCHEMA_VERSION then
+    _env.warn(string.format(
+      'Schema "%s": optionsKey is ignored; it needs the v2 "$schema", so options are read from extensions.<name> instead.',
+      filename))
+    options_key = nil
+  end
+  if options_key ~= nil and not _is_options_key(options_key) then
+    _env.warn(string.format(
+      'Schema "%s": optionsKey %q is ignored; it must match ^[A-Za-z][A-Za-z0-9_-]*$ '
+        .. 'and must not be "extensions" or "format".',
+      filename, tostring(options_key)))
+    options_key = nil
+  end
+
   return {
     ['$schema'] = raw['$schema'],
+    optionsKey = options_key,
     options = raw.options or {},
     shortcodes = raw.shortcodes or {},
     formats = raw.formats or {},
@@ -2824,16 +2871,56 @@ function M.validate_format(meta, format, schema, options)
   return _finish(context, merged)
 end
 
+--- Name the kind of a metadata value in YAML words, for a warning.
+--- Pandoc type names such as `Inlines` mean nothing to a document author.
+--- @param value any Metadata value
+--- @return string Phrase such as "a string", "a list" or "a boolean"
+local function _describe_meta_kind(value)
+  local kind = _env.pandoc_type(value)
+  if kind == 'boolean' then
+    return 'a boolean'
+  end
+  if kind == 'List' then
+    return 'a list'
+  end
+  if kind == 'string' or kind == 'Inlines' or kind == 'Inline'
+    or kind == 'Blocks' or kind == 'Block' then
+    return 'a string'
+  end
+  return 'a ' .. tostring(kind)
+end
+
 --- Extract an extension's options from document metadata.
---- Reads `meta.extensions[extension_name]` and converts Pandoc values to
+--- Reads `meta[options_key]` when `options_key` is given, and
+--- `meta.extensions[extension_name]` otherwise. Converts Pandoc values to
 --- native Lua values, keeping every key exactly as the document wrote it.
+--- A block that is not a map, such as `revealjs-demo: true`, is reported once
+--- and gives no options, rather than raising on `pairs()`.
 --- @param meta table Document metadata
 --- @param extension_name string Extension name
---- @return table Map of option values
+--- @param options_key string|nil Top-level metadata key that holds the options (the schema's `optionsKey`)
+--- @return table Map of option values, empty when the block is absent or not a map
 --- @usage local options = M.extract_meta_options(meta, 'iconify')
-function M.extract_meta_options(meta, extension_name)
-  local extension_meta = meta and meta['extensions'] and meta['extensions'][extension_name]
-  if not extension_meta then
+--- @usage local options = M.extract_meta_options(meta, 'codefrag', 'revealjs-codefrag')
+function M.extract_meta_options(meta, extension_name, options_key)
+  local extension_meta, path
+  if options_key ~= nil then
+    extension_meta = meta and meta[options_key]
+    path = options_key
+  else
+    extension_meta = meta and meta['extensions'] and meta['extensions'][extension_name]
+    path = 'extensions.' .. tostring(extension_name)
+  end
+  -- A bare key such as `revealjs-demo:` is YAML null, which Pandoc delivers
+  -- as an empty string, so it counts as absent.
+  if extension_meta == nil or extension_meta == '' then
+    return {}
+  end
+
+  if not _is_meta_map(extension_meta) then
+    _env.warn(string.format(
+      'Extension "%s": "%s" should be a map of options, not %s; it is ignored.',
+      extension_name, path, _describe_meta_kind(extension_meta)))
     return {}
   end
 
@@ -2847,6 +2934,8 @@ end
 --- Load a schema, validate an extension's options, and log the outcome.
 --- A schema that cannot be loaded is reported and the render continues with
 --- no validated options, rather than aborting on a configuration file.
+--- The options are read from the key that the schema names in `optionsKey`,
+--- or from `extensions.<extension_name>` when it names none.
 --- @param meta table Document metadata
 --- @param extension_name string Extension name
 --- @param schema_path string Path to the schema file, resolved by the caller
@@ -2864,7 +2953,7 @@ function M.validate_options(meta, extension_name, schema_path, options)
     return {}
   end
 
-  local values = M.extract_meta_options(meta, extension_name)
+  local values = M.extract_meta_options(meta, extension_name, schema.optionsKey)
   local valid, errors, warnings, merged = M.validate(values, schema.options, options)
 
   if #warnings > 0 then

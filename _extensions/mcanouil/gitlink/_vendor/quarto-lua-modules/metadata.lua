@@ -211,8 +211,10 @@ end
 ---   "no format.metadata table".
 --- @return string|nil path The QUARTO_EXECUTE_INFO path, with every reason
 --- @usage local format_meta, reason, path = M.get_project_metadata()
---- @note quarto-cli's decoder raises on bad JSON, while q2's (pandoc.json)
----   returns nil, so a nil result is also reported as invalid JSON.
+--- @note On bad JSON, Quarto 1's `quarto.json.decode` prints an error and
+---   returns nil, because Quarto 1 replaces the global `error`
+---   (quarto-dev/quarto-cli#15226). Quarto 2's decoder raises, and `pcall`
+---   catches it. Both give "invalid JSON".
 function M.get_project_metadata()
   local path = os.getenv("QUARTO_EXECUTE_INFO")
   if str.is_empty(path) then return nil end

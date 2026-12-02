@@ -5,12 +5,13 @@
 --- @author Mickaël Canouil
 ---
 --- Each function returns the same value in Quarto 1 and in Quarto 2 for the
---- same document. It reads the data that is present, never the name or the
---- version of the engine, so it keeps working when Quarto 2 adds a route.
+--- same document. It reads `QUARTO_EXECUTE_INFO` first on both engines, so it
+--- keeps working when Quarto 2 adds that route. It reads the Quarto version
+--- only when the variable is unset.
 ---
 --- Known limit: Quarto 1 does not set `QUARTO_EXECUTE_INFO` for a page that it
---- takes from the freeze cache, so the `project_*` functions return nil there
---- in Quarto 1, as `metadata.get_project_metadata` does.
+--- takes from the freeze cache, so the `project_*` functions give no value
+--- there in Quarto 1. They give the reason 'QUARTO_EXECUTE_INFO is unset'.
 
 local M = {}
 
@@ -59,9 +60,49 @@ local function plain_string(value)
   return text
 end
 
+--- Turn a metadata value into plain Lua: text and numbers into strings, a
+--- list into an array, a map into a table, without a metatable. Booleans and
+--- strings are returned as they are.
+--- @param value any A value from the JSON file or from pandoc.Meta
+--- @return any
+local function to_plain(value)
+  local kind = pandoc.utils.type(value)
+  if kind == 'Inlines' or kind == 'Blocks' or kind == 'Inline' or kind == 'Block' then
+    return pandoc.utils.stringify(value)
+  end
+  -- pandoc.Meta has no number type, so Quarto 2 gives a number as text.
+  -- The JSON decoder of Quarto 1 gives 20 as the float 20.0.
+  if type(value) == 'number' then
+    return tostring(math.tointeger(value) or value)
+  end
+  if type(value) ~= 'table' then
+    return value
+  end
+  local plain = {}
+  for key, item in pairs(value) do
+    plain[key] = to_plain(item)
+  end
+  return plain
+end
+
+--- The reason that the `project_*` functions give in Quarto 1 when
+--- `QUARTO_EXECUTE_INFO` is unset or empty.
+local UNSET_REASON = 'QUARTO_EXECUTE_INFO is unset'
+
+--- Tell whether Quarto 1 runs the filter, from `quarto.version`.
+--- Quarto 1 development builds report 99.9.9, so 99 and above is Quarto 1.
+--- @return boolean is_quarto1 False for Quarto 2, and when the version is missing or below 1
+local function is_quarto1()
+  local version = quarto and quarto.version
+  return version ~= nil and version >= '1' and (version < '2' or version >= '99')
+end
+
 --- Read the `website` and `book` maps of the project.
 --- Quarto 1 writes them to the file that `QUARTO_EXECUTE_INFO` names.
 --- Quarto 2 does not set the variable, and gives them in the document metadata.
+--- When the variable is unset in Quarto 1, the document metadata does not hold
+--- the project maps, so a `website` key there is page metadata. The reason
+--- `UNSET_REASON` is returned, and the document metadata is not read.
 --- @param meta table|nil The document metadata
 --- @return table|nil website, table|nil book, string|nil reason
 local function project_maps(meta)
@@ -71,6 +112,9 @@ local function project_maps(meta)
   end
   if reason ~= nil then
     return nil, nil, reason
+  end
+  if is_quarto1() then
+    return nil, nil, UNSET_REASON
   end
   if meta == nil then
     return nil, nil, nil
@@ -104,7 +148,8 @@ end
 --- Get the repository URL of the project: `website.repo-url`, else `book.repo-url`.
 --- @param meta table|nil The document metadata, used when Quarto gives no `QUARTO_EXECUTE_INFO`
 --- @return string|nil url The URL, or nil when the project sets none
---- @return string|nil reason Why `QUARTO_EXECUTE_INFO` could not be read, as in `metadata.get_project_metadata`
+--- @return string|nil reason Why `QUARTO_EXECUTE_INFO` could not be read, as in `metadata.get_project_metadata`,
+---   or 'QUARTO_EXECUTE_INFO is unset' in Quarto 1
 --- @usage local repo_url = engine.project_repo_url(doc.meta)
 function M.project_repo_url(meta)
   return project_value(meta, 'repo-url')
@@ -113,7 +158,8 @@ end
 --- Get the site URL of the project: `website.site-url`, else `book.site-url`.
 --- @param meta table|nil The document metadata, used when Quarto gives no `QUARTO_EXECUTE_INFO`
 --- @return string|nil url The URL, or nil when the project sets none
---- @return string|nil reason Why `QUARTO_EXECUTE_INFO` could not be read, as in `metadata.get_project_metadata`
+--- @return string|nil reason Why `QUARTO_EXECUTE_INFO` could not be read, as in `metadata.get_project_metadata`,
+---   or 'QUARTO_EXECUTE_INFO is unset' in Quarto 1
 --- @usage local site_url = engine.project_site_url(doc.meta)
 function M.project_site_url(meta)
   return project_value(meta, 'site-url')
@@ -122,7 +168,8 @@ end
 --- Get the kind of the project: 'book' when it has a `book` map, else 'website' when it has a `website` map.
 --- @param meta table|nil The document metadata, used when Quarto gives no `QUARTO_EXECUTE_INFO`
 --- @return string|nil kind 'book', 'website', or nil for any other project or a single file
---- @return string|nil reason Why `QUARTO_EXECUTE_INFO` could not be read, as in `metadata.get_project_metadata`
+--- @return string|nil reason Why `QUARTO_EXECUTE_INFO` could not be read, as in `metadata.get_project_metadata`,
+---   or 'QUARTO_EXECUTE_INFO is unset' in Quarto 1
 --- @usage local kind = engine.project_kind(doc.meta) or 'default'
 function M.project_kind(meta)
   local website, book, reason = project_maps(meta)
@@ -136,6 +183,27 @@ function M.project_kind(meta)
     return 'website', nil
   end
   return nil, nil
+end
+
+--- Get the `website` and `book` maps of the project as plain Lua tables.
+--- Text values are strings in Quarto 1 and in Quarto 2, so a caller can
+--- compare them without `pandoc.utils.stringify`.
+--- @param meta table|nil The document metadata, used when Quarto gives no `QUARTO_EXECUTE_INFO`
+--- @return table|nil project `{ website = table|nil, book = table|nil }`, or nil with a reason.
+---   Outside a project, both maps are nil: test `project.website` or `project.book`, not the table.
+--- @return string|nil reason Why `QUARTO_EXECUTE_INFO` could not be read, as in `metadata.get_project_metadata`,
+---   or 'QUARTO_EXECUTE_INFO is unset' in Quarto 1
+--- @usage local project = engine.project_metadata(doc.meta)
+function M.project_metadata(meta)
+  local website, book, reason = project_maps(meta)
+  if reason ~= nil then
+    return nil, reason
+  end
+  local maps = { website = website, book = book }
+  for key, map in pairs(maps) do
+    maps[key] = type(map) == 'table' and to_plain(map) or nil
+  end
+  return maps, nil
 end
 
 -- ============================================================================
