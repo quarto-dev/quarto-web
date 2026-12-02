@@ -13,7 +13,7 @@ Verify community Quarto extension submissions before merge.
 
 ## Background
 
-The listing files live in `docs/extensions/listings/`: `custom-formats.yml`, `journal-articles.yml`, `revealjs-formats.yml`, `revealjs.yml`, `shortcodes-and-filters.yml`. Each entry has `name`, `path` (GitHub URL), `author`, `description`.
+The listing files live in `docs/extensions/listings/`: `custom-formats.yml`, `engines.yml`, `journal-articles.yml`, `revealjs-formats.yml`, `revealjs.yml`, `shortcodes-and-filters.yml`. Each entry has `name`, `path` (GitHub URL), `author`, `description`.
 
 Reference files, loaded on demand:
 - `references/category-guide.md` — which listing file an extension belongs in, including the ambiguous cases.

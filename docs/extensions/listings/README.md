@@ -21,6 +21,7 @@ Use the following links to add your extension to the appropriate YAML file (a pu
 | [`custom-formats.yml`](https://github.com/quarto-dev/quarto-web/edit/main/docs/extensions/listings/custom-formats.yml)                 | Create new output formats by bundling together document options, templates, stylesheets, and other content.                       |
 | [`revealjs.yml`](https://github.com/quarto-dev/quarto-web/edit/main/docs/extensions/listings/revealjs.yml)                             | Extend the capabilities of HTML presentations created with Revealjs.                                                              |
 | [`revealjs-formats.yml`](https://github.com/quarto-dev/quarto-web/edit/main/docs/extensions/listings/revealjs-formats.yml)             | Custom Revealjs output formats / templates.                                                                                       |
+| [`engines.yml`](https://github.com/quarto-dev/quarto-web/edit/main/docs/extensions/listings/engines.yml)                               | Execution engines that run code cells in a language or runtime, contributed with `contributes: engines`.                          |
 
 ### Example
 
