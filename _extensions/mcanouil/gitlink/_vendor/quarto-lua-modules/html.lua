@@ -18,7 +18,16 @@ local function load_sibling(filename)
   end
   local source = debug.getinfo(1, 'S').source:sub(2)
   local dir = source:match('(.*[/\\])') or ''
-  return require(dir .. name)
+  -- Outside a Quarto filter, which adds a searcher for absolute paths,
+  -- `require` reads each dot of a module name as a directory separator, so
+  -- it cannot load from a path such as `.worktrees/` or `../`. The module is
+  -- kept under the key that `require` uses, so a consumer that requires it
+  -- shares the same instance.
+  local key = dir .. name
+  if package.loaded[key] == nil then
+    package.loaded[key] = dofile(dir .. filename)
+  end
+  return package.loaded[key]
 end
 
 --- Load string module for escape_html and escape_attribute

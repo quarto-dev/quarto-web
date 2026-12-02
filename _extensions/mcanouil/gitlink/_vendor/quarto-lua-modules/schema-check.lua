@@ -16,20 +16,24 @@
 --- vendored copy of this module then knows nothing about where the validator
 --- was vendored, so the two sources stay independent. The validator must
 --- provide `load_schema`, `validate`, `validate_shortcode`,
---- `extract_meta_options`, `validate_attributes`, `validate_format` and
---- `validate_cells`.
+--- `extract_meta_options`, `validate_attributes`, `validate_format`,
+--- `validate_cells` and `validate_element`.
 ---
---- The last three are newer than the rest of that list, so a validator
+--- The last four are newer than the rest of that list, so a validator
 --- vendored before one of them exists is reported rather than called. The
 --- others are required outright and a validator without one of them raises.
+--- `validate_element` arrived in Quarto Wizard schema 2.5.0.
 ---
 --- `validate_format` must also be the one that reads the top level of the
 --- metadata, which is Quarto Wizard 3.6.0 or newer. An older one looks for the
 --- format name as a metadata key, which a document never has, so it would
 --- report nothing whatever the document wrote.
 ---
---- Nothing here stops a render. A schema is configuration, and a fault in the
---- configuration must not remove the document.
+--- Nothing here stops a render unless the environment variable
+--- `QUARTO_SCHEMA_STRICT` is `1`. A schema is configuration, and a fault in the
+--- configuration must not remove the document. Strict mode is for the CI of an
+--- extension's own repository, where a finding of an error kind must fail the
+--- build. Authors never set it.
 
 local M = {}
 
@@ -45,7 +49,16 @@ local function load_sibling(filename)
   end
   local source = debug.getinfo(1, 'S').source:sub(2)
   local dir = source:match('(.*[/\\])') or ''
-  return require(dir .. name)
+  -- Outside a Quarto filter, which adds a searcher for absolute paths,
+  -- `require` reads each dot of a module name as a directory separator, so
+  -- it cannot load from a path such as `.worktrees/` or `../`. The module is
+  -- kept under the key that `require` uses, so a consumer that requires it
+  -- shares the same instance.
+  local key = dir .. name
+  if package.loaded[key] == nil then
+    package.loaded[key] = dofile(dir .. filename)
+  end
+  return package.loaded[key]
 end
 
 --- Load required modules
@@ -53,18 +66,19 @@ local log = load_sibling('logging.lua')
 local str = load_sibling('string.lua')
 
 -- ============================================================================
--- SEVERITY
+-- KINDS
 -- ============================================================================
 
---- The level each kind of finding is reported at. This is the only place a
---- severity is decided, so a later change to what an extension must correct is
---- a change to this table and nothing else.
+--- The level each kind of finding is reported at, and whether it ends a render
+--- in strict mode. This is the only place either is decided, so a later change
+--- to what an extension must correct is a change to this table and nothing
+--- else.
 ---
---- The current policy reports and never stops a render. A finding is a warning,
---- with two exceptions. An unreadable schema is an error, because no check runs
---- after it. A missing required argument is an error, because the shortcode
---- renders nothing without it, which is the one finding that changes the
---- document.
+--- The levels are what authors see, and outside strict mode no finding stops a
+--- render. A finding is a warning, with two exceptions. An unreadable schema is
+--- an error, because no check runs after it. A missing required argument is an
+--- error, because the shortcode renders nothing without it, which is the one
+--- finding that changes the document.
 ---
 --- A rejected document option keeps the error level it has today: it names a
 --- value the extension cannot use, and the author has to correct it. A rejected
@@ -80,21 +94,28 @@ local str = load_sibling('string.lua')
 --- `misuse` is the one kind that is not about the document. It reports a fault
 --- in the extension calling this module, and it is an error because the caller
 --- is handed no value and would otherwise carry on with nil.
---- @type table<string, string>
-local SEVERITY = {
-  schema = 'error',
-  option_error = 'error',
-  option_warning = 'warning',
-  call_error = 'warning',
-  call_warning = 'warning',
-  missing_argument = 'error',
-  misuse = 'error',
-  attribute_error = 'warning',
-  attribute_warning = 'warning',
-  format_error = 'error',
-  format_warning = 'warning',
-  cell_error = 'warning',
-  cell_warning = 'warning',
+---
+--- `outdated_validator` reports a vendored validator that lacks a function this
+--- module calls. It is an error, because a whole section goes unchecked.
+---
+--- `strict` marks the kinds that end a render in strict mode, whatever their
+--- level: every kind except the warning kinds.
+--- @type table<string, {level: string, strict: boolean}>
+local KINDS = {
+  schema = { level = 'error', strict = true },
+  option_error = { level = 'error', strict = true },
+  option_warning = { level = 'warning', strict = false },
+  call_error = { level = 'warning', strict = true },
+  call_warning = { level = 'warning', strict = false },
+  missing_argument = { level = 'error', strict = true },
+  misuse = { level = 'error', strict = true },
+  attribute_error = { level = 'warning', strict = true },
+  attribute_warning = { level = 'warning', strict = false },
+  format_error = { level = 'error', strict = true },
+  format_warning = { level = 'warning', strict = false },
+  cell_error = { level = 'warning', strict = true },
+  cell_warning = { level = 'warning', strict = false },
+  outdated_validator = { level = 'error', strict = true },
 }
 
 --- The reporting function for each level.
@@ -104,12 +125,12 @@ local REPORTERS = {
   warning = log.log_warning,
 }
 
--- A level with no reporter is the mistake a change to `SEVERITY` makes, and it
+-- A level with no reporter is the mistake a change to `KINDS` makes, and it
 -- is caught here, at load, rather than at the one render that reaches that kind
 -- of finding.
-for kind, level in pairs(SEVERITY) do
-  assert(REPORTERS[level] ~= nil,
-    string.format('schema-check: "%s" maps to the unknown level "%s"', kind, tostring(level)))
+for kind, entry in pairs(KINDS) do
+  assert(REPORTERS[entry.level] ~= nil,
+    string.format('schema-check: "%s" maps to the unknown level "%s"', kind, tostring(entry.level)))
 end
 
 -- ============================================================================
@@ -199,29 +220,57 @@ end
 --- @field meta table|nil The metadata `options` was given, which `format` reads
 --- @field formats table<string, table> What each format checked so far resolved to
 --- @field unavailable table<string, boolean> Validator functions already reported missing
+--- @field strict boolean Whether strict mode is on
+--- @field failed boolean Whether the current check reported a strict finding
+--- @field has_attributes boolean Whether the schema has an `attributes` section
 local Checker = {}
 Checker.__index = Checker
 
 --- Report one finding at the level its kind is mapped to.
---- A kind with no entry in `SEVERITY` is a fault in this module, and it says so
+--- A kind with no entry in `KINDS` is a fault in this module, and it says so
 --- rather than reporting the finding at a level nobody chose. It is reported
 --- rather than raised, because a fault here must not remove a document.
---- @param kind string A key of `SEVERITY`
+---
+--- In strict mode, a strict kind, or a kind with no entry, is logged as an
+--- error and marks the check as failed. `_settle` ends the render once the
+--- check has reported everything it found.
+--- @param kind string A key of `KINDS`
 --- @param message string The message to report
 --- @return nil
 function Checker:_report(kind, message)
-  --- @type string|nil
-  local level = SEVERITY[kind]
-  if level == nil then
+  --- @type table|nil
+  local entry = KINDS[kind]
+  if entry == nil then
     log.log_error(self.extension, string.format(
       'schema-check has no severity for "%s": %s', tostring(kind), message))
+    self.failed = self.failed or self.strict
     return
   end
-  REPORTERS[level](self.extension, message)
+  if self.strict and entry.strict then
+    log.log_error(self.extension, message)
+    self.failed = true
+    return
+  end
+  REPORTERS[entry.level](self.extension, message)
+end
+
+--- End the render with exit status 1 if the check that just ran reported a
+--- strict finding, and otherwise hand back what the check returns. Each public
+--- check returns through here, so it logs every finding before the one exit.
+--- It exits rather than raises, because Quarto 1 logs an error raised in a
+--- filter and still renders the document.
+--- @param ... any What the check returns
+--- @return any ...
+function Checker:_settle(...)
+  if self.failed then
+    self.failed = false
+    os.exit(1)
+  end
+  return ...
 end
 
 --- Report a validator's errors and warnings under one kind's pair of levels.
---- @param kind string The prefix of a `<kind>_error` and `<kind>_warning` pair in `SEVERITY`
+--- @param kind string The prefix of a `<kind>_error` and `<kind>_warning` pair in `KINDS`
 --- @param errors string[] The validator's errors
 --- @param warnings string[] The validator's warnings
 --- @return nil
@@ -236,8 +285,8 @@ end
 
 --- Whether the validator provides one function, reporting it once if not.
 ---
---- `validate_attributes`, `validate_format` and `validate_cells` are newer than
---- the rest of the contract, so a validator vendored before one of them exists
+--- `validate_attributes`, `validate_format`, `validate_cells` and
+--- `validate_element` are newer than the rest of the contract, so a validator vendored before one of them exists
 --- satisfies everything else and still lacks them. Calling one raises, and a raise removes the
 --- document, which is the one thing this module promises not to do.
 ---
@@ -253,7 +302,7 @@ function Checker:_provides(name)
   end
   if not self.unavailable[name] then
     self.unavailable[name] = true
-    self:_report('misuse', string.format(
+    self:_report('outdated_validator', string.format(
       'schema-check: the validator provides no `%s`, so nothing was checked with it', name))
   end
   return false
@@ -293,7 +342,7 @@ end
 --- @return table|nil resolved {provided, merged, defaults}, nil when there is no schema
 function Checker:options(meta)
   if self.options_checked then
-    return deep_copy(self.defaults), self.resolved
+    return self:_settle(deep_copy(self.defaults), self.resolved)
   end
   self.options_checked = true
   -- Kept for `format`, which reads the same document. Quarto merges the options
@@ -307,7 +356,7 @@ function Checker:options(meta)
   -- it returns is not this module's to assume. `call` makes the same allowance
   -- for `shortcodes` one field over.
   if loaded == nil or next(loaded.options or {}) == nil then
-    return deep_copy(self.defaults), self.resolved
+    return self:_settle(deep_copy(self.defaults), self.resolved)
   end
 
   --- @type table<string, any>
@@ -327,7 +376,7 @@ function Checker:options(meta)
   self.defaults = defaults or {}
   self.resolved = { provided = provided, merged = merged, defaults = self.defaults }
 
-  return deep_copy(self.defaults), self.resolved
+  return self:_settle(deep_copy(self.defaults), self.resolved)
 end
 
 --- Read what one option resolves to, after `options` has run.
@@ -349,21 +398,23 @@ function Checker:option(key)
   if type(key) ~= 'string' then
     self:_report('misuse', string.format(
       'schema-check: the key given to `option` must be a string, got %s', type(key)))
-    return nil
+    return self:_settle(nil)
   end
   if not self.options_checked then
     self:_report('misuse', string.format(
       'schema-check: `option("%s")` was called before `options`', key))
-    return nil
+    return self:_settle(nil)
   end
   if self.resolved == nil then
-    return nil
+    return self:_settle(nil)
   end
-  return self.resolved.merged[key]
+  return self:_settle(self.resolved.merged[key])
 end
 
---- Check one element's attributes against the `attributes` section, and return
---- what they resolve to.
+--- Check a table of attributes against one named group of the `attributes`
+--- section and `_any`, and return what they resolve to. A filter that holds a
+--- Pandoc element calls `element` instead, which picks the groups from the
+--- element itself.
 ---
 --- The section declares a map of groups. A group is named after the element it
 --- describes, such as `Header` or `CodeBlock`, or after the class the extension
@@ -390,22 +441,17 @@ function Checker:attributes(attributes, group)
   if group ~= nil and type(group) ~= 'string' then
     self:_report('misuse', string.format(
       'schema-check: the group given to `attributes` must be a string, got %s', type(group)))
-    return nil
+    return self:_settle(nil)
   end
 
   attributes = attributes or {}
 
-  --- @type table|nil
-  local loaded = self.schema
-  -- The validator is injected from an independent source, so the shape of what
-  -- it returns is not this module's to assume, as `options` and `call` allow
-  -- for `options` and `shortcodes`.
-  if loaded == nil or next(loaded.attributes or {}) == nil then
-    return attributes
+  if not self.has_attributes then
+    return self:_settle(attributes)
   end
 
   if not self:_provides('validate_attributes') then
-    return attributes
+    return self:_settle(attributes)
   end
 
   --- @type table<string, any>
@@ -416,11 +462,48 @@ function Checker:attributes(attributes, group)
   local groups = (group == nil or group == '_any') and { '_any' } or { '_any', group }
   for _, name in ipairs(groups) do
     local _, errors, warnings, merged =
-      self.validator.validate_attributes(resolved, name, loaded)
+      self.validator.validate_attributes(resolved, name, self.schema)
     self:_report_findings('attribute', errors, warnings)
     resolved = merged
   end
-  return resolved
+  return self:_settle(resolved)
+end
+
+--- Check one element's attributes against every group of the `attributes`
+--- section that applies to it, and return what they resolve to.
+---
+--- The validator picks the groups from the element: one for each of its
+--- classes, in the element's order, then the group named after the identifier
+--- prefix, then the element type, then `_any`. The first group that declares an
+--- attribute decides it. A class with no group adds nothing.
+---
+--- This reports only, as `attributes` does, and an undeclared attribute is
+--- ignored, because an element carries attributes from Quarto and from other
+--- filters.
+--- @param el table A Pandoc element with `t`, `classes`, `identifier` and `attributes`
+--- @return table<string, any>|nil resolved The attributes with the schema applied
+--- @usage local attributes = checker:element(div)
+function Checker:element(el)
+  if type(el) ~= 'table' and type(el) ~= 'userdata' then
+    self:_report('misuse', string.format(
+      'schema-check: `element` needs a Pandoc element, got %s', type(el)))
+    return self:_settle(nil)
+  end
+
+  --- @type table<string, any>
+  local attributes = el.attributes or {}
+
+  if not self.has_attributes then
+    return self:_settle(attributes)
+  end
+  if not self:_provides('validate_element') then
+    return self:_settle(attributes)
+  end
+
+  local _, errors, warnings, merged =
+    self.validator.validate_element(el.t, el.classes, el.identifier, attributes, self.schema)
+  self:_report_findings('attribute', errors, warnings)
+  return self:_settle(merged)
 end
 
 --- Check one code cell's comment-pipe options against the `cells` section, and
@@ -444,7 +527,7 @@ function Checker:cells(options, language)
   if type(language) ~= 'string' then
     self:_report('misuse', string.format(
       'schema-check: the language given to `cells` must be a string, got %s', type(language)))
-    return nil
+    return self:_settle(nil)
   end
 
   options = options or {}
@@ -452,16 +535,16 @@ function Checker:cells(options, language)
   --- @type table|nil
   local loaded = self.schema
   if loaded == nil or next(loaded.cells or {}) == nil then
-    return options
+    return self:_settle(options)
   end
   if not self:_provides('validate_cells') then
-    return options
+    return self:_settle(options)
   end
 
   local _, errors, warnings, merged =
     self.validator.validate_cells(options, language, loaded)
   self:_report_findings('cell', errors, warnings)
-  return merged
+  return self:_settle(merged)
 end
 
 --- Check one output format's options against the `formats` section, and return
@@ -483,24 +566,24 @@ function Checker:format(name)
   if type(name) ~= 'string' then
     self:_report('misuse', string.format(
       'schema-check: the name given to `format` must be a string, got %s', type(name)))
-    return nil
+    return self:_settle(nil)
   end
   if not self.options_checked then
     self:_report('misuse', string.format(
       'schema-check: `format("%s")` was called before `options`', name))
-    return nil
+    return self:_settle(nil)
   end
   if self.formats[name] ~= nil then
-    return self.formats[name]
+    return self:_settle(self.formats[name])
   end
 
   --- @type table|nil
   local loaded = self.schema
   if loaded == nil or next(loaded.formats or {}) == nil then
-    return nil
+    return self:_settle(nil)
   end
   if not self:_provides('validate_format') then
-    return nil
+    return self:_settle(nil)
   end
 
   local _, errors, warnings, merged =
@@ -508,24 +591,29 @@ function Checker:format(name)
   self:_report_findings('format', errors, warnings)
 
   self.formats[name] = merged
-  return merged
+  return self:_settle(merged)
 end
 
 --- Check one shortcode call against its entry in the schema.
 --- This reports only. Nothing about the rendered output changes, so an
 --- unrecognised attribute is surfaced rather than dropped.
+---
+--- The result tells the caller whether a required argument was missing. The
+--- missing argument is already reported, so a caller that returns early on
+--- `false` must not report it again.
 --- @param name string Shortcode name
 --- @param args table<integer, any> Positional arguments
 --- @param kwargs table<string, any> Key-value options for the call
---- @return nil
+--- @return boolean complete `false` when a required argument is missing, `true` otherwise
+--- @usage if not checker:call('iconify', args, kwargs) then return pandoc.Null() end
 function Checker:call(name, args, kwargs)
   --- @type table|nil
   local loaded = self.schema
-  if loaded == nil then return end
+  if loaded == nil then return self:_settle(true) end
 
   --- @type table|nil
   local entry = loaded.shortcodes and loaded.shortcodes[name]
-  if entry == nil then return end
+  if entry == nil then return self:_settle(true) end
 
   args = args or {}
   kwargs = kwargs or {}
@@ -572,12 +660,13 @@ function Checker:call(name, args, kwargs)
       self:_report('missing_argument', string.format(
         'The "%s" shortcode needs its "%s" argument.%s', name, argument.name, advice))
     end
-    return
+    return self:_settle(false)
   end
 
   for _, message in ipairs(errors) do
     self:_report('call_error', message)
   end
+  return self:_settle(true)
 end
 
 -- ============================================================================
@@ -588,6 +677,9 @@ end
 --- A schema that cannot be read is reported, and the checker it returns does
 --- nothing: `options` gives an empty table and `call` gives no message.
 ---
+--- The checker reads `QUARTO_SCHEMA_STRICT` once, here, so one render sees one
+--- value. Strict mode is on only when the variable is exactly `1`.
+---
 --- The path is resolved with `quarto.utils.resolve_path`, which answers
 --- relative to the entry point that is running rather than to the extension
 --- directory. An entry point in a subdirectory therefore has to say where the
@@ -595,7 +687,7 @@ end
 --- schema is read once for the render and not once for each call.
 --- @param validator table The validator, with `load_schema`, `validate`,
 ---   `validate_shortcode`, `extract_meta_options`, `validate_attributes`,
----   `validate_format` and `validate_cells`
+---   `validate_format`, `validate_cells` and `validate_element`
 --- @param extension_name string The extension name every message carries
 --- @param schema_path string|nil The schema to read, relative to the entry
 ---   point that is running. Defaults to `_schema.yml`.
@@ -613,6 +705,9 @@ function M.new(validator, extension_name, schema_path)
     meta = nil,
     formats = {},
     unavailable = {},
+    strict = os.getenv('QUARTO_SCHEMA_STRICT') == '1',
+    failed = false,
+    has_attributes = false,
   }, Checker)
 
   -- The default is chosen here rather than in the signature, so a caller that
@@ -624,7 +719,12 @@ function M.new(validator, extension_name, schema_path)
     checker:_report('schema', err)
   else
     checker.schema = loaded
+    -- The validator is injected from an independent source, so the shape of
+    -- what it returns is not this module's to assume.
+    checker.has_attributes = type(loaded) == 'table' and type(loaded.attributes) == 'table'
+      and next(loaded.attributes) ~= nil
   end
+  checker:_settle()
 
   return checker
 end
