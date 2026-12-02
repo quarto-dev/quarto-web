@@ -44,6 +44,14 @@ Add a thumbnail at `thumbnails/<category>/<slug>.png`, or generate one from `_to
 Use `npm run capture:card-thumbs -- --name <slug>` for a normal web page.
 Use `npm run capture:pdf-thumbs -- --name <slug>` when `live` points at a PDF.
 
+The web capture takes three more options:
+
+- `--force` captures a card that already has an `image`, and overwrites that file.
+- `--dark` asks the page for its dark theme, and clicks the Quarto colour-scheme toggle if the page still shows its light theme.
+- `--url <page>` captures `<page>` instead of `live`, and needs a `--name` that matches exactly one card.
+
+`npm run capture:previews` also takes `--dark`.
+
 The card appears on the spoke page automatically.
 If it is one of the first three in the list it also becomes that category's landing featured card.
 

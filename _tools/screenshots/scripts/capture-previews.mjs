@@ -15,6 +15,7 @@
 //   npm run capture:previews                 # every preview card
 //   npm run capture:previews -- --name whr   # match by name or preview path
 //   npm run capture:previews -- --limit 2    # first N matches (staging)
+//   npm run capture:previews -- --name wizard --dark  # record the dark theme
 //
 // Prerequisites and details: see scripts/PREVIEWS.md.
 
@@ -49,10 +50,11 @@ const SLIDE_HOLD_MS = 1500; // dwell on each slide
 const SIZE_BUDGET = 500 * 1024; // warn above 500 KB per file
 
 function parseArgs(argv) {
-  const args = { name: null, limit: Infinity };
+  const args = { name: null, limit: Infinity, dark: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--name") args.name = argv[++i];
     else if (argv[i] === "--limit") args.limit = Number(argv[++i]);
+    else if (argv[i] === "--dark") args.dark = true;
   }
   return args;
 }
@@ -171,11 +173,26 @@ async function advanceSlides(page) {
   await page.waitForTimeout(SLIDE_HOLD_MS);
 }
 
-async function record(browser, url, mode) {
+// Same rule as capture-card-thumbs.mjs: click Quarto's colour-scheme toggle when
+// the page still shows its light theme; leave dark or toggle-less pages alone.
+async function switchToDark(page) {
+  const clicked = await page
+    .evaluate(() => {
+      const toggle = document.querySelector(".quarto-color-scheme-toggle");
+      if (!toggle || !document.body.classList.contains("quarto-light")) return false;
+      toggle.click();
+      return true;
+    })
+    .catch(() => false);
+  if (clicked) await page.waitForTimeout(400);
+}
+
+async function record(browser, url, mode, dark) {
   const dir = mkdtempSync(join(tmpdir(), "gal-preview-"));
   const context = await browser.newContext({
     viewport: { width: RECORD.width, height: RECORD.height },
     recordVideo: { dir, size: RECORD },
+    colorScheme: dark ? "dark" : "light",
   });
   const recordStart = Date.now();
   const page = await context.newPage();
@@ -186,6 +203,8 @@ async function record(browser, url, mode) {
 
   // Pre-load lazy images with a warm-up scroll (scroll cards only), then reset to top.
   if (mode !== "slides") await warmUp(page).catch(() => {});
+  // Switch before the trim mark below, so the clip never shows the light theme.
+  if (dark) await switchToDark(page);
 
   // Everything before this point is the blank/white page load and warm-up; record the
   // offset so the encode trims it and opens on real content (no white flash, incl. on loop).
@@ -233,7 +252,7 @@ async function main() {
     process.stdout.write(`- ${card.name} … `);
     let tmp;
     try {
-      const rec = await record(browser, card.captureUrl, card.mode);
+      const rec = await record(browser, card.captureUrl, card.mode, args.dark);
       tmp = rec.dir;
       if (!rec.raw) throw new Error("no video produced");
       // Re-encode from the raw capture, trimming the blank page-load lead-in so the
