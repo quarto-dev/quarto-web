@@ -117,6 +117,10 @@ async function switchToDark(page) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.force && !args.name) {
+    console.error("--force needs --name, so one run never overwrites every thumbnail.");
+    process.exit(1);
+  }
   let cards = selectCards(args.force);
   if (args.name) {
     const q = args.name.toLowerCase();

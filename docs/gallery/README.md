@@ -27,7 +27,7 @@ Both files use the same card shape.
 | `author`      | no       | Credit line.                                                                                     |
 | `live`        | yes      | URL to the live example or PDF.                                                                  |
 | `code`        | no       | URL to the source.                                                                               |
-| `categories`  | yes      | Facet chips (format, project type, language), which are also the clickable filters.             |
+| `categories`  | yes      | Facet chips (format, project type, language), which are also the clickable filters.              |
 | `features`    | no       | Curation notes on the Quarto features used, for example `Listings`. Not shown on the cards.      |
 | `image`       | yes      | Thumbnail path, relative to `docs/gallery/`, for example `thumbnails/reports-analytics/whr.png`. |
 | `alt`         | no       | Alt text for the thumbnail.                                                                      |
