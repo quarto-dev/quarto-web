@@ -45,6 +45,51 @@ Theme files use [Sass](https://sass-lang.com/) (a variant of CSS that supports v
 
 See the [Sass Variables] documentation for a list of what's available to customize.
 
+## Light and Dark Themes {#dark-mode}
+
+{{< prerelease-callout 1.12 >}}
+
+To include both a light and a dark theme in a presentation, provide a `light` and a `dark` theme:
+
+``` yaml
+---
+title: "Presentation"
+format:
+  revealjs:
+    theme:
+      light: default
+      dark: dark
+---
+```
+
+Readers can switch between the themes with **Light Theme** and **Dark Theme** in the **Tools** pane of the [navigation menu](presenting.qmd#navigation-menu). When possible, the presentation uses browser local storage to remember the reader's choice.
+
+The theme listed first is the default. To follow the reader's operating system or browser preference instead, specify `respect-user-color-scheme: true`:
+
+``` yaml
+---
+title: "Presentation"
+format:
+  revealjs:
+    theme:
+      light: default
+      dark: dark
+    respect-user-color-scheme: true
+---
+```
+
+The presentation then also changes theme when the preference changes, until the reader chooses a theme. The **Tools** pane includes **Auto Theme**, which goes back to following the preference.
+
+As with a single theme, `light` and `dark` can each be a list that includes [custom theme files](#customizing-themes):
+
+``` yaml
+theme:
+  light: [default, custom.scss]
+  dark: [dark, custom-dark.scss]
+```
+
+Quarto selects the light or dark version of your code highlighting style when possible. See [Code Highlighting](/docs/output-formats/html-code.qmd#highlighting) for details. To show content in only one mode, use the [`.light-content` and `.dark-content` classes](/docs/output-formats/html-themes.qmd#mode-specific-content).
+
 ## Creating Themes
 
 Creating a new theme is just a matter of re-defining one or more of the default Sass variables (you don't need to re-specify values that you don't want to override) and adding any additional CSS rules you need to.
