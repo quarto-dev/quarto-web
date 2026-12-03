@@ -8,7 +8,15 @@
 
 Always PR to `main` first for shared content. Never PR directly to `prerelease` for changes that apply to both stable and prerelease.
 
-The backport runs only when a PR merges. A commit pushed straight to `main` (tooling, `.claude/` files, listing fixes) and a merged PR whose `port-to-prerelease` run failed (`startup_failure` included) both leave `prerelease` behind; cherry-pick those into the `prerelease` worktree yourself. To find drift, run `git diff --stat main prerelease -- .claude/ .githooks/ .github/ docs/extensions/listings/`.
+The backport runs when a PR without the `no-sync-prerelease` label merges into `main` or when a maintainer comments `/sync-prerelease` on a merged PR. Release merges use that label. Cherry-pick commits pushed directly to `main` (tooling, `.claude/` files, listing fixes) into the `prerelease` worktree yourself.
+
+If the `port-to-prerelease` run fails (including `startup_failure`) or the original `main` PR has the `backport-failed` label, run `git fetch upstream`. Check `upstream/prerelease` for the change and look for an open sync PR. The run can fail after the sync PR merges.
+
+- **The change already landed.** Remove `backport-failed` from the original `main` PR if present.
+- **The sync PR is open.** Resolve any conflicts, remove `backport-failed` from the original `main` PR if present, then merge the sync PR. Merging a PR into `prerelease` triggers a retry of the oldest backport still labeled `backport-failed`.
+- **The change is missing and there is no open sync PR.** Comment `/sync-prerelease` on the original `main` PR, or cherry-pick the change into `prerelease` and remove the label after it lands.
+
+To check tooling drift, fetch `upstream` and run `git diff --stat upstream/main upstream/prerelease -- .claude/ .githooks/ .github/ docs/extensions/listings/`. The release-merge guide has the repository-wide check.
 
 Release-time `prerelease` → `main` merge: use the `/release-merge` skill.
 

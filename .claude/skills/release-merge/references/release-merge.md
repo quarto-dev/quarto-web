@@ -106,3 +106,13 @@ Then land it on `main` by the chosen merge path (both are GATEs):
 ## After merging
 
 Continue with checklist step 10: merge `main` back into `prerelease`, tag, and only after the merge-back push run the Axe Report workflow. It commits to both branches, so running it earlier breaks the fast-forward.
+
+`Update Prerelease Reference Pages` skips a prerelease when it has the same major version as `main` and is more than one minor version ahead. After the release merge into `main`, the next download metadata change (a new prerelease or a stable patch) triggers the workflow for the current prerelease.
+
+To update sooner, wait until `version` in `main`'s `_quarto.yml` reflects the new stable release. Fetch `upstream` and pass the current prerelease's `.version` value (`X.Y.Z`) from `_prerelease.json` to the workflow.
+
+```bash
+git -C "$QW" fetch upstream &&
+  PRERELEASE_VERSION=$(git -C "$QW" show upstream/main:docs/download/_prerelease.json | jq -er '.version') &&
+  gh workflow run update-prerelease-reference.yml --repo quarto-dev/quarto-web --ref main -f version="$PRERELEASE_VERSION"
+```
