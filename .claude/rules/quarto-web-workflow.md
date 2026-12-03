@@ -13,7 +13,7 @@ The backport runs when a PR without the `no-sync-prerelease` label merges into `
 If the `port-to-prerelease` run fails (including `startup_failure`) or the original `main` PR has the `backport-failed` label, run `git fetch upstream`. Check `upstream/prerelease` for the change and look for an open sync PR. The run can fail after the sync PR merges.
 
 - **The change already landed.** Remove `backport-failed` from the original `main` PR if present.
-- **The sync PR is open.** Resolve any conflicts, remove `backport-failed` from the original `main` PR if present, then merge the sync PR. Merging a PR into `prerelease` triggers a retry of the oldest backport still labeled `backport-failed`.
+- **The sync PR is open.** Resolve any conflicts, remove `backport-failed` from the original `main` PR if present, then merge the sync PR. If the merge fails, restore the label. Merging a PR into `prerelease` triggers a retry of the oldest backport still labeled `backport-failed`.
 - **The change is missing and there is no open sync PR.** Comment `/sync-prerelease` on the original `main` PR, or cherry-pick the change into `prerelease` and remove the label after it lands.
 
 To check tooling drift, fetch `upstream` and run `git diff --stat upstream/main upstream/prerelease -- .claude/ .githooks/ .github/ docs/extensions/listings/`. The release-merge guide has the repository-wide check.
