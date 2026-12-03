@@ -67,6 +67,8 @@ Belongs here if the extension:
 
 Examples: julia-engine, marimo, haskell.
 
+Engines bundled with Quarto (`julia-engine`) are listed for discovery only: their entry says they are built in, and the install and license checks do not apply.
+
 ## Ambiguous Cases
 
 - **Format that also includes shortcodes**: use `custom-formats.yml` if the format is the primary value; `shortcodes-and-filters.yml` if the shortcodes are the main feature.
