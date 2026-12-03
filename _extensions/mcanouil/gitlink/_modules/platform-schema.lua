@@ -106,23 +106,103 @@ local function is_array(val)
   return true
 end
 
---- Check if a Lua regex pattern is valid
---- @param pattern string The pattern to validate
---- @return boolean, string|nil Whether valid, and error message if invalid
-local function is_valid_lua_pattern(pattern)
-  if not is_string(pattern) then
-    return false, 'Pattern must be a string'
+--- Find the end of a character set that starts at an opening bracket.
+--- Follows the rules of Lua: a `]` just after `[` or `[^` is a literal character.
+--- @param pattern string The Lua pattern
+--- @param open integer The position of the opening bracket
+--- @return integer|nil The position of the closing bracket, or nil if the set is not closed
+local function find_set_end(pattern, open)
+  local i = open + 1
+  if pattern:sub(i, i) == '^' then
+    i = i + 1
   end
+  repeat
+    if i > #pattern then
+      return nil
+    end
+    if pattern:sub(i, i) == '%' then
+      i = i + 1
+    end
+    i = i + 1
+  until pattern:sub(i, i) == ']'
+  return i
+end
 
-  local success, err = pcall(function()
-    _ = string.find('test', pattern)
-  end)
-
-  if not success then
-    return false, tostring(err)
+--- Parse a whole Lua pattern and count its capture groups.
+--- Lua reports a malformed pattern only when a match reaches the bad part, so a test match can miss it.
+--- The error messages are the ones that Lua gives.
+--- A position capture `()` returns a number, which the filter cannot use, so the count is then `false`.
+--- @param pattern string The Lua pattern
+--- @return integer|false|nil The number of capture groups, `false` if the pattern has a position capture, or nil if malformed
+--- @return string|nil The error message if the pattern is malformed
+local function parse_lua_pattern(pattern)
+  local closed = {}
+  local has_position_capture = false
+  local i = 1
+  while i <= #pattern do
+    local char = pattern:sub(i, i)
+    if char == '%' then
+      local class = pattern:sub(i + 1, i + 1)
+      if class == '' then
+        return nil, "malformed pattern (ends with '%')"
+      elseif class == 'b' then
+        if i + 3 > #pattern then
+          return nil, "malformed pattern (missing arguments to '%b')"
+        end
+        i = i + 4
+      elseif class == 'f' then
+        if pattern:sub(i + 2, i + 2) ~= '[' then
+          return nil, "missing '[' after '%f' in pattern"
+        end
+        i = i + 2
+      elseif class:match('%d') then
+        local index = tonumber(class)
+        if not closed[index] then
+          return nil, 'invalid capture index %' .. class
+        end
+        i = i + 2
+      else
+        i = i + 2
+      end
+    elseif char == '[' then
+      local set_end = find_set_end(pattern, i)
+      if not set_end then
+        return nil, "malformed pattern (missing ']')"
+      end
+      i = set_end + 1
+    elseif char == '(' and pattern:sub(i + 1, i + 1) == ')' then
+      has_position_capture = true
+      table.insert(closed, true)
+      i = i + 2
+    elseif char == '(' then
+      table.insert(closed, false)
+      i = i + 1
+    elseif char == ')' then
+      local open = nil
+      for index = #closed, 1, -1 do
+        if not closed[index] then
+          open = index
+          break
+        end
+      end
+      if not open then
+        return nil, 'invalid pattern capture'
+      end
+      closed[open] = true
+      i = i + 1
+    else
+      i = i + 1
+    end
   end
-
-  return true, nil
+  for _, is_closed in ipairs(closed) do
+    if not is_closed then
+      return nil, 'unfinished capture'
+    end
+  end
+  if has_position_capture then
+    return false, nil
+  end
+  return #closed, nil
 end
 
 --- Check if a URL format template is valid
@@ -163,20 +243,6 @@ end
 -- SCHEMA VALIDATORS
 -- ============================================================================
 
---- Count the capture groups of a Lua pattern.
---- Escaped characters, balanced matches (`%b()`) and character classes count as one plain character.
---- A position capture `()` returns a number, which the filter cannot use, so it makes the pattern invalid.
---- @param pattern string The Lua pattern
---- @return integer|nil The number of capture groups, or nil if the pattern has a position capture
-local function count_captures(pattern)
-  local structure = pattern:gsub('%%b..', 'x'):gsub('%%.', 'x'):gsub('%[%^?%]?[^%]]*%]', 'x')
-  if structure:find('()', 1, true) then
-    return nil
-  end
-  local _, opening = structure:gsub('%(', '')
-  return opening
-end
-
 --- Validate a pattern object (array of patterns or single string for user)
 --- @param patterns any The patterns to validate
 --- @param pattern_type string The type of pattern (for error messages)
@@ -194,12 +260,12 @@ local function validate_patterns(patterns, pattern_type, result)
       add_error(result, 'User pattern must be a single string, not a list (e.g., user: "@([%w%-]+)")')
       return
     end
-    local valid, err = is_valid_lua_pattern(patterns)
-    if not valid then
+    local captures, err = parse_lua_pattern(patterns)
+    if err then
       add_error(result, string.format('Invalid Lua regex in user: %s (e.g., "@([%%w%%-%%%%]+)")', err))
     elseif not patterns:match('^%^?@') then
       add_error(result, 'User pattern must start with "@" (e.g., "@([%w%-]+)")')
-    elseif count_captures(patterns) ~= 1 then
+    elseif captures ~= 1 then
       add_error(result, 'User pattern must have exactly one capture group, for the username (e.g., "@([%w%-]+)")')
     end
     return
@@ -222,15 +288,17 @@ local function validate_patterns(patterns, pattern_type, result)
   end
 
   for i, pattern in ipairs(patterns) do
-    local valid, err = is_valid_lua_pattern(pattern)
-    if not valid then
-      add_error(result, string.format('Invalid Lua regex in %s[%d]: %s', pattern_type:gsub('_', '-'), i, err))
+    local captures, err
+    if is_string(pattern) then
+      captures, err = parse_lua_pattern(pattern)
     else
-      local captures = count_captures(pattern)
-      if captures ~= 1 and captures ~= 2 then
-        local label = pattern_type:gsub('_', '-'):gsub('^%l', string.upper)
-        add_error(result, string.format('%s pattern must have one or two capture groups: %s', label, pattern))
-      end
+      err = 'Pattern must be a string'
+    end
+    if err then
+      add_error(result, string.format('Invalid Lua regex in %s[%d]: %s', pattern_type:gsub('_', '-'), i, err))
+    elseif captures ~= 1 and captures ~= 2 then
+      local label = pattern_type:gsub('_', '-'):gsub('^%l', string.upper)
+      add_error(result, string.format('%s pattern must have one or two capture groups: %s', label, pattern))
     end
   end
 end
