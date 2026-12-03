@@ -8,6 +8,8 @@
 
 Always PR to `main` first for shared content. Never PR directly to `prerelease` for changes that apply to both stable and prerelease.
 
+The backport runs only when a PR merges. A commit pushed straight to `main` (tooling, `.claude/` files, listing fixes) and a merged PR whose `port-to-prerelease` run failed (`startup_failure` included) both leave `prerelease` behind; cherry-pick those into the `prerelease` worktree yourself. To find drift, run `git diff --stat main prerelease -- .claude/ .githooks/ .github/ docs/extensions/listings/`.
+
 Release-time `prerelease` → `main` merge: use the `/release-merge` skill.
 
 ## Render and validate
