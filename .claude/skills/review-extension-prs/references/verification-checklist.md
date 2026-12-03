@@ -104,6 +104,7 @@ Priority order:
 | `journal-articles.yml` | Academic journal/manuscript templates (LaTeX/PDF focus) |
 | `revealjs.yml` | Plugins that extend Reveal.js behavior |
 | `revealjs-formats.yml` | Custom Reveal.js themes and format templates |
+| `engines.yml` | Execution engines (`contributes: engines` in `_extension.yml`) |
 
 Clear mismatch → WARN with suggested file. Ambiguous (e.g., format that's also a shortcode wrapper) → PASS with note.
 
