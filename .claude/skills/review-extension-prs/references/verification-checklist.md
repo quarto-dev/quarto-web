@@ -209,7 +209,7 @@ Use the files already read in Check 7, plus the README, the repo `homepageUrl` a
 | Integrates a third-party service the user chooses to use (API key, icon library, ad network, analytics) | PASS: name the service and whether it is free, freemium or paid |
 | Credit that names the maintainer or links to the extension's own repo or docs, or a donation or sponsor link | PASS |
 
-A credit link to a paid product, course or service counts as promotion when it appears in the default output.
+A credit link to a paid product, course or service counts as promotion when it appears in the default output. A plain credit that names the maintainer, even a company, without linking to a paid offering is PASS.
 
 Output claims are part of this check: an extension that labels content in the rendered document as verified, safe or compliant must actually check what it claims. A label backed by a weaker check (a format regex presented as verification) is FAIL under this check. Check 6 applies separately when the listing description itself misstates what the extension does.
 
