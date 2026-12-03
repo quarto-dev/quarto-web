@@ -177,13 +177,15 @@ Never post anything. Output drafts for the human to review and send.
 
 **PR comment** — for every PR that is not a clean APPROVE, except `INVESTIGATE (submitter footprint)`: draft nothing for that one. The maintainer decides whether to reply or close, and a fix list would coach the submitter. If the maintainer asks for a note, write one neutral line that gives no reason, such as "not a fit for the listing".
 
+For `INVESTIGATE (out of scope)`, limit the closing draft to the listing scope and any findings about the rendered output.
+
 - Open by thanking the contributor for the submission, one short sentence.
 - State findings as plain facts, not accusations: "the new entry appears at the end of the file rather than next to its alphabetical neighbours", not "you broke alphabetical order".
-- Give the exact fix: the correct location, the missing file, the field to add.
+- When the draft requests changes, give the exact fix, such as the correct location, the missing file, or the field to add.
 - One issue per bullet; no filler paragraphs.
 - Never mention internal tooling, script names, check numbers, or that the review was automated.
 - Never promise a merge; the fix is a precondition for further review.
-- Public text never mentions the submitter's account age, repo counts or other repos, their website or branding, or whether AI was used, and never uses words like "spam" or "bot" or guesses at intent. Keep those observations in the internal report. A Check 10 finding about the extension's code or rendered output is a fact about the code: state it, along with the listing scope it falls outside.
+- Public text never mentions the submitter's account age, repo counts or other repos, their website or branding, or whether AI was used, and never uses words like "spam" or "bot" or guesses at intent. Keep those observations in the internal report. State Check 10 findings about the extension's code or rendered output as observable facts. For an out-of-scope finding, name the relevant listing rule.
 - APPROVE-with-a-nit: say the PR looks good and mark the nit optional.
 
 **Upstream thread comment** — when step 5 found a venue. One draft per thread, each labelled with its target.

@@ -52,7 +52,7 @@ jobs:
           PRERELEASE_VERSION: ${{ inputs.version }}
           MAIN_VERSION: ${{ steps.main-version.outputs.main_version }}
         run: |
-          if ! [[ "$PRERELEASE_VERSION" =~ ^v?([0-9]+)\.([0-9]+)(\.[0-9]+)?$ ]]; then
+          if ! [[ "$PRERELEASE_VERSION" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
             echo "::error::Prerelease version \"$PRERELEASE_VERSION\" is not a valid X.Y.Z version"
             exit 1
           fi
@@ -68,7 +68,7 @@ jobs:
 
           if [ "$pre_major" -eq "$main_major" ] && [ $((pre_minor - main_minor)) -gt 1 ]; then
             echo "in_window=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Skipping reference update: prerelease v$PRERELEASE_VERSION is more than one minor ahead of main ($MAIN_VERSION), so a stable release is awaiting its release merge. Updates resume once main's _quarto.yml version is bumped."
+            echo "::notice::Skipping the reference update for v$PRERELEASE_VERSION. The prerelease is more than one minor version ahead of main ($MAIN_VERSION). After the release merge into main, the next download metadata change triggers this workflow for the current prerelease. To update sooner, run this workflow manually after the merge."
           else
             echo "in_window=false" >> "$GITHUB_OUTPUT"
             echo "Prerelease v$PRERELEASE_VERSION vs main $MAIN_VERSION: no release window, proceeding."

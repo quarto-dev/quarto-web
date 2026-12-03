@@ -202,14 +202,18 @@ Use the files already read in Check 7, plus the README, the repo `homepageUrl` a
 
 | Finding | Verdict |
 |---------|---------|
-| Crypto, blockchain, web3, token or trading topic | INVESTIGATE (out of scope): the listing does not carry these |
-| Rendered output carries a brand string or a link to a commercial product, course or service, on by default | FAIL: promotion in output. Fix: remove it, or make it opt-in and off by default |
+| Crypto-related topic such as blockchain, web3, crypto tokens or crypto trading | INVESTIGATE (out of scope) |
+| Default rendered output includes commercial branding or a link to a commercial product, course or service | FAIL (promotion in output). Remove the branding or link, or make it opt-in. |
 | Extension authored by the vendor of a paid product or service it funnels users to (README, author link, homepage) | INVESTIGATE (promotion): state what the service is and what is paid; the maintainer decides |
 | Author link points at a product site rather than a GitHub profile or personal page | WARN: ask for a GitHub profile link |
 | Integrates a third-party service the user chooses to use (API key, icon library, ad network, analytics) | PASS: name the service and whether it is free, freemium or paid |
-| Credit link to the extension's own repo or docs, donation or sponsor links | PASS |
+| Credit that names the maintainer or links to the extension's own repo or docs, or a donation or sponsor link | PASS |
 
-Output claims are part of this check: an extension that labels content in the rendered document as verified, safe or compliant must actually check what it claims. A label backed by a weaker check (a format regex presented as verification) is FAIL under Check 6's description accuracy as well.
+A credit link to a paid product, course or service counts as promotion when it appears in the default output.
+
+Output claims are part of this check: an extension that labels content in the rendered document as verified, safe or compliant must actually check what it claims. A label backed by a weaker check (a format regex presented as verification) is FAIL under this check. Check 6 applies separately when the listing description itself misstates what the extension does.
+
+When a linked site the verdict depends on cannot be reached, the README does not say what it sells, and no other finding already settles this check, record it as UNVERIFIED.
 
 Precedents (2026-12): `crypto-address` (#2367, closed) put AllSwap branding in a `title` attribute on every address and labelled format-only matches "✓ Verified". `lumo` ships a default footer linking to the author's course site, listed before this check existed. `readable-resume` is vendor-authored, with no branding in output; its author link was moved to GitHub.
 
@@ -223,10 +227,11 @@ Precedents (2026-12): `crypto-address` (#2367, closed) put AllSwap branding in a
 | WARN only on non-security checks (license, thin README, archived) | APPROVE with notes |
 | Security WARN | INVESTIGATE |
 | Any FAIL | REQUEST_CHANGES |
-| UNVERIFIED on a gating check (repo, license, README, extension validity, install, security) | INVESTIGATE: verification is incomplete, so approval has nothing to rest on |
+| UNVERIFIED on a gating check (repo, license, README, extension validity, install, security, promotion) | INVESTIGATE: verification is incomplete, so approval has nothing to rest on |
 | INVESTIGATE (cross-listing duplicate) | INVESTIGATE |
 | Redundant with native Quarto functionality | INVESTIGATE |
 | Functional duplicate of an existing entry under another name | INVESTIGATE |
-| Check 10 out of scope (crypto) or vendor promotion | `INVESTIGATE (out of scope)` or `INVESTIGATE (promotion)`: skip the upstream-thread search; when the maintainer closes, the PR comment states the listing scope and any output finding, never motives |
+| Check 10 out of scope (crypto) | `INVESTIGATE (out of scope)` takes precedence over promotion and any FAIL. Record the other findings in the report. Skip the upstream-thread search and use the out-of-scope PR comment instructions. |
+| Check 10 vendor promotion | `INVESTIGATE (promotion)` takes precedence over a FAIL. Include each FAIL and its fix in the report so the maintainer can decide which fixes to request. Skip the upstream-thread search. |
 | Submitter footprint flag (Check 9), or Check 9 UNVERIFIED on an account under 30 days old or of unknown age | `INVESTIGATE (submitter footprint)`: skip the upstream-thread search, draft no PR comment and no upstream comment |
 | Private or 404 repo | REQUEST_CHANGES |
