@@ -94,7 +94,7 @@ Two extensions can legitimately overlap; near-identical scope under a different 
    ```
 
    `ORDER_CHECK_ERROR: name '<name>' not found` means the wrong file was passed, not that the entry is misplaced.
-7. **Description quality** — one clear sentence, not the repo name restated. Cross-check against step 3a: a description that misstates what the extension does is a finding even when it reads well. Note an author link that does not point to github.com, or brand text in the description, as WARN context; it is not a verdict trigger on its own.
+7. **Description quality** — one clear sentence, not the repo name restated. Cross-check against step 3a: a description that misstates what the extension does is a finding even when it reads well. An author link that does not point to github.com, or brand text in the description, is WARN context that item 11 follows up.
 8. **Extension validity** — `bash "${CLAUDE_SKILL_DIR}/scripts/validate-extension.sh" "<owner/repo>" "<name>"` — pass the listing `name` as the second argument because the extension directory may differ from the repository name. The script finds installable manifests at `<dir>/_extension.yml` or `_extensions/<dir>/_extension.yml` and prefers the directory matching `<name>`. It checks the location, required `title`/`author`/`version`/`contributes` fields, misplaced document-header fields, and paths that `contributes` references through `template`, `template-partials`, `css`, `csl`, `reference-doc`, `include-*` (paths and `{file:}`), `filters`, `shortcodes`, `format-resources`, theme `.scss` entries, and `revealjs-plugins` (inline `script`/`stylesheet`, and `plugin.yml` for plugin directories). Paths under any other key are not checked; `INFO: no file references in a recognised contributes shape` means verify them by hand.
 9. **Install test** — `bash "${CLAUDE_SKILL_DIR}/scripts/test-install.sh" "<owner/repo>" "<name>"` — runs `quarto add --no-prompt` in a temp dir. Also warns when the repo installs more than one extension, or when the listed `<name>` is not what got installed. Slow (network); run last.
 10. **Security** — list shipped source, then read everything inside the extension root:
@@ -108,12 +108,13 @@ Two extensions can legitimately overlap; near-identical scope under a different 
     The extension root is whichever path check 8 reported, `_extensions/<name>/` or a root-level `<name>/`. `quarto add` copies that directory wholesale, so read everything under it regardless of directory name; a `tests/` subdirectory inside the root is shipped code. Files outside the root never reach a user, so weigh those as authorship signal rather than attack surface. Flag outbound network calls, shell execution, obfuscation. For file IO, check where paths resolve: a store under the project's `.quarto/` scratch directory is expected, a write outside the project tree is not.
 
     Do not inline the file-extension regex into `--jq`; `\.` is an invalid escape in a jq string literal.
+11. **Promotion and topic** — the listing carries no crypto-space extensions and no extensions that advertise a commercial product or service. From the files read in item 10, plus the README, `homepageUrl` and author link, find everything that lands in a user's rendered output (footers, `include-*` HTML, attributes, badges, credits) and what each linked site sells. Check 10 in the reference checklist has the verdicts; stars are context, never a threshold.
 
 If a `gh` call fails mid-checklist, record that check as unverified and finish the rest rather than abandoning the PR.
 
 ### 5. Find upstream threads it addresses
 
-Run this once the mechanical checks in step 4 have passed. A submission already heading for REQUEST_CHANGES needs no upstream comment draft, and these searches are the most expensive part of the review. Skip this step entirely for a flagged submitter: pointing users at the extension in public threads would promote it. Steps 3b and 3c stay mandatory either way: whether Quarto already does this, and whether the listing already carries it, decide whether the entry belongs at all.
+Run this once the mechanical checks in step 4 have passed. A submission already heading for REQUEST_CHANGES needs no upstream comment draft, and these searches are the most expensive part of the review. Skip this step entirely for a flagged submitter or a Check 10 INVESTIGATE (out of scope or promotion): pointing users at the extension in public threads would promote it. Steps 3b and 3c stay mandatory either way: whether Quarto already does this, and whether the listing already carries it, decide whether the entry belongs at all.
 
 If the extension addresses an existing request, surface it in the relevant thread because users may not discover it through the listing. Search for feature terms rather than the extension name.
 
@@ -157,6 +158,7 @@ PR #N — <title> (@author)
   extension valid  <status> <_extension.yml location and fields>
   install test     <status> <what quarto add produced>
   security         <status> <what was read and what was found>
+  promotion        <status> <branding or links in rendered output, vendor relationship, third-party services and whether paid>
   submitter        <status> <account age at PR, public repos, repos created in the 14 days before, flagged or not>
   Substance: <implementation weight, repo age, users, authorship signals>
   Upstream: <threads this answers, with number, state and category | none found | not searched>
@@ -181,7 +183,7 @@ Never post anything. Output drafts for the human to review and send.
 - One issue per bullet; no filler paragraphs.
 - Never mention internal tooling, script names, check numbers, or that the review was automated.
 - Never promise a merge; the fix is a precondition for further review.
-- Public text never mentions the submitter's account age, repo counts or other repos, their website or branding, or whether AI was used, and never uses words like "spam" or "bot" or guesses at intent. Keep those observations in the internal report.
+- Public text never mentions the submitter's account age, repo counts or other repos, their website or branding, or whether AI was used, and never uses words like "spam" or "bot" or guesses at intent. Keep those observations in the internal report. A Check 10 finding about the extension's code or rendered output is a fact about the code: state it, along with the listing scope it falls outside.
 - APPROVE-with-a-nit: say the PR looks good and mark the nit optional.
 
 **Upstream thread comment** — when step 5 found a venue. One draft per thread, each labelled with its target.
