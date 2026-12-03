@@ -21,7 +21,7 @@ Read the extension's README and docs site first. Answer in the report:
 | | Native but narrower → PASS, name the limit precisely |
 | Does an existing listing entry solve it? (`grep -rniE '<keyword>' docs/extensions/listings/*.yml`) | Near-identical scope under another name → INVESTIGATE |
 | Implementation weight, repository age, user count, number of authors, machine-generated prose | Context, not a gate. A new repository with one author warrants a cautious public description. The one gate on who submitted is Check 9 (submitter footprint) |
-| Author link or description that points at a non-GitHub site or carries brand text | WARN as context only; a few merged entries do this, so it is not a trigger on its own |
+| Author link or description that points at a non-GitHub site or carries brand text | WARN as context, and follow it up in Check 10: a personal site is fine, a product site is promotion |
 
 (Check 1 matches `name` and `owner/repo` only, not function.)
 
@@ -191,6 +191,27 @@ Calibration (2026-11-18): across 177 merged listing PRs from 98 distinct human a
 
 ---
 
+## Check 10: Promotion and Topic
+
+The listing carries community extensions that stand on their own. It does not carry extensions that advertise a commercial product or service, or extensions in the crypto space. Judge the extension and what it does to a user's document, not the person: account behaviour belongs to Check 9.
+
+Use the files already read in Check 7, plus the README, the repo `homepageUrl` and the entry's author link. Look in the shipped files for anything that lands in a user's rendered output: footers, `include-*` HTML, `title`/`alt` attributes, meta tags, badges, "made with" credits. For each external site a link leads to, find out what it sells: fetch its homepage or pricing page when the README does not say.
+
+| Finding | Verdict |
+|---------|---------|
+| Crypto, blockchain, web3, token or trading topic | INVESTIGATE (out of scope): the listing does not carry these |
+| Rendered output carries a brand string or a link to a commercial product, course or service, on by default | FAIL: promotion in output. Fix: remove it, or make it opt-in and off by default |
+| Extension authored by the vendor of a paid product or service it funnels users to (README, author link, homepage) | INVESTIGATE (promotion): state what the service is and what is paid; the maintainer decides |
+| Author link points at a product site rather than a GitHub profile or personal page | WARN: ask for a GitHub profile link |
+| Integrates a third-party service the user chooses to use (API key, icon library, ad network, analytics) | PASS: name the service and whether it is free, freemium or paid |
+| Credit link to the extension's own repo or docs, donation or sponsor links | PASS |
+
+Output claims are part of this check: an extension that labels content in the rendered document as verified, safe or compliant must actually check what it claims. A label backed by a weaker check (a format regex presented as verification) is FAIL under Check 6's description accuracy as well.
+
+Precedents (2026-12): `crypto-address` (#2367, closed) put AllSwap branding in a `title` attribute on every address and labelled format-only matches "✓ Verified". `lumo` ships a default footer linking to the author's course site, listed before this check existed. `readable-resume` is vendor-authored, with no branding in output; its author link was moved to GitHub.
+
+---
+
 ## Verdict Rules
 
 | Conditions | Recommendation |
@@ -203,5 +224,6 @@ Calibration (2026-11-18): across 177 merged listing PRs from 98 distinct human a
 | INVESTIGATE (cross-listing duplicate) | INVESTIGATE |
 | Redundant with native Quarto functionality | INVESTIGATE |
 | Functional duplicate of an existing entry under another name | INVESTIGATE |
+| Check 10 out of scope (crypto) or vendor promotion | `INVESTIGATE (out of scope)` or `INVESTIGATE (promotion)`: skip the upstream-thread search; when the maintainer closes, the PR comment states the listing scope and any output finding, never motives |
 | Submitter footprint flag (Check 9) | `INVESTIGATE (submitter footprint)`: skip the upstream-thread search, draft no PR comment and no upstream comment |
 | Private or 404 repo | REQUEST_CHANGES |
