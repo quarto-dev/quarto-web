@@ -3,7 +3,7 @@
 --- @license MIT
 --- @copyright 2026 Mickaël Canouil
 --- @author Mickaël Canouil
---- @version 2.2.0
+--- @version 2.6.0
 ---
 --- Implements the v2 extension schema vocabulary published at
 --- <https://m.canouil.dev/quarto-wizard/assets/schema/v2/extension-schema.json>.
@@ -27,11 +27,57 @@ M.SCHEMA_VERSION = 'https://m.canouil.dev/quarto-wizard/assets/schema/v2/extensi
 --- harness can install stubs before the first call.
 local _env = {}
 
---- Render a Pandoc value as plain text.
+--- The marks that a `Quoted` element had in the source.
+local _QUOTE_MARKS = { SingleQuote = "'", DoubleQuote = '"' }
+
+--- The characters that Pandoc's `smart` extension writes inside `Str`, mapped
+--- back to what the source had. A typographic character that the author typed
+--- also becomes ASCII, the same trade-off that `_QUOTE_MARKS` makes.
+local _SMART_CHARACTERS = {
+  ['‘'] = "'",
+  ['’'] = "'",
+  ['“'] = '"',
+  ['”'] = '"',
+  ['–'] = '--',
+  ['—'] = '---',
+  ['…'] = '...',
+}
+
+--- The walk that puts raw HTML, quotes and smart punctuation back as the
+--- source text.
+local _LITERAL_FILTER = {
+  Str = function(str)
+    local text = str.text
+    for typographic, ascii in pairs(_SMART_CHARACTERS) do
+      text = text:gsub(typographic, ascii)
+    end
+    return pandoc.Str(text)
+  end,
+  RawInline = function(raw)
+    return pandoc.Str(raw.text)
+  end,
+  RawBlock = function(raw)
+    return pandoc.Plain({ pandoc.Str(raw.text) })
+  end,
+  Quoted = function(quoted)
+    local mark = _QUOTE_MARKS[quoted.quotetype]
+    local inlines = pandoc.Inlines({ pandoc.Str(mark) })
+    inlines:extend(quoted.content)
+    inlines:insert(pandoc.Str(mark))
+    return inlines
+  end,
+}
+
+--- Render a Pandoc value as the plain text the document wrote.
+--- Quarto reads a metadata string as Markdown, so raw HTML arrives as
+--- `RawInline` or `RawBlock`, quotes arrive as `Quoted`, and `smart` turns
+--- `'`, `--`, `---` and `...` into typographic characters. `stringify` alone
+--- drops the raw HTML and keeps the typographic marks, so a label such as
+--- `'<b>A</b> & x'` would come back as `A & x`.
 --- @param value any Pandoc value
 --- @return string Plain text
 function _env.stringify(value)
-  return pandoc.utils.stringify(value)
+  return pandoc.utils.stringify(value:walk(_LITERAL_FILTER))
 end
 
 --- Report the Pandoc type of a value.
@@ -80,6 +126,10 @@ local NUMERIC_KEYWORDS = {
   'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf',
   'minLength', 'maxLength', 'minItems', 'maxItems',
 }
+
+--- Keywords whose value is a boolean. `additionalProperties` can also hold a
+--- descriptor. `deprecated` is not listed, because a string there is a message.
+local BOOLEAN_KEYWORDS = { 'required', 'uniqueItems', 'enumCaseInsensitive', 'additionalProperties' }
 
 --- Every keyword the v2 field descriptor may carry, mapped to whether this
 --- module enforces it. Annotations are carried through untouched for tooling.
@@ -136,6 +186,28 @@ local function _is_array(value)
   return count == #value
 end
 
+--- Report whether a value can name the metadata key of an extension's options.
+--- `extensions` and `format` are refused because Quarto already gives them a
+--- meaning at the top level of the metadata.
+--- @param value any Value to inspect
+--- @return boolean True when the value is a usable options key
+local function _is_options_key(value)
+  return type(value) == 'string'
+    and value:match('^[A-Za-z][A-Za-z0-9_%-]*$') ~= nil
+    and value ~= 'extensions'
+    and value ~= 'format'
+end
+
+--- Report whether a metadata value is a map.
+--- Pandoc delivers a YAML map as a plain table, a list as `List` and a
+--- string as `Inlines`, so only the `table` kind can hold options.
+--- @param value any Metadata value
+--- @return boolean True when the value is a map
+local function _is_meta_map(value)
+  return _env.pandoc_type(value) == 'table'
+    and (next(value) == nil or not _is_array(value))
+end
+
 --- Read a key from a map, accepting the hyphen and underscore spellings.
 --- Keys are never rewritten, so a schema keeps the names its author wrote.
 --- @param map table|nil Map to read
@@ -156,6 +228,25 @@ local function _lookup(map, key)
   local hyphenated = (key:gsub('_', '-'))
   if hyphenated ~= key and map[hyphenated] ~= nil then
     return map[hyphenated], hyphenated
+  end
+  return nil, nil
+end
+
+--- Read a key from a map as `_lookup` does, then without regard to case.
+--- @param map table|nil Map to read
+--- @param key string|nil Key to read
+--- @return any value The stored value, or nil
+--- @return string|nil found_key The key of the map that matched
+local function _lookup_any_case(map, key)
+  local value, found_key = _lookup(map, key)
+  if value ~= nil or type(map) ~= 'table' or type(key) ~= 'string' then
+    return value, found_key
+  end
+  local wanted = key:lower()
+  for candidate, stored in pairs(map) do
+    if type(candidate) == 'string' and candidate:lower() == wanted then
+      return stored, candidate
+    end
   end
   return nil, nil
 end
@@ -823,6 +914,50 @@ local function _trim(text)
   return (text:gsub('^%s+', ''):gsub('%s+$', ''))
 end
 
+local _DOUBLE_QUOTED_ESCAPES = { n = '\n', t = '\t', r = '\r' }
+
+--- Read the body of a quoted scalar up to its closing quote.
+--- In double quotes, `\` escapes the next character.
+--- In single quotes, `''` stands for one quote.
+--- The closing quote must be the last character of the text.
+--- @param text string Trimmed scalar text, opening quote included
+--- @param line_number number Line number for errors
+--- @return string|nil value Unquoted value
+--- @return string|nil err
+local function _parse_quoted(text, line_number)
+  local quote = text:sub(1, 1)
+  local style = quote == '"' and 'double-quoted' or 'single-quoted'
+  local out = {}
+  local index = 2
+  while index <= #text do
+    local char = text:sub(index, index)
+    if quote == '"' and char == '\\' then
+      if index == #text then
+        break
+      end
+      local escaped = text:sub(index + 1, index + 1)
+      out[#out + 1] = _DOUBLE_QUOTED_ESCAPES[escaped] or escaped
+      index = index + 2
+    elseif char == quote and quote == "'" and text:sub(index + 1, index + 1) == "'" then
+      out[#out + 1] = "'"
+      index = index + 2
+    elseif char == quote then
+      if index ~= #text then
+        local rest = text:sub(index + 1)
+        if not rest:match('^%s') and rest:find(quote, 1, true) then
+          return nil, _yaml_error(line_number, 'unescaped ' .. quote .. ' inside a ' .. style .. ' scalar')
+        end
+        return nil, _yaml_error(line_number, 'text after the closing quote of a ' .. style .. ' scalar')
+      end
+      return table.concat(out), nil
+    else
+      out[#out + 1] = char
+      index = index + 1
+    end
+  end
+  return nil, _yaml_error(line_number, 'unterminated ' .. style .. ' scalar')
+end
+
 --- Parse a scalar, giving numbers and booleans their real Lua types.
 --- @param text string Scalar text
 --- @param line_number number Line number for errors
@@ -837,33 +972,20 @@ local function _parse_scalar(text, line_number)
 
   local first = text:sub(1, 1)
 
-  if first == '"' then
-    if #text < 2 or text:sub(-1) ~= '"' then
-      return nil, _yaml_error(line_number, 'unterminated double-quoted scalar')
-    end
-    return (text:sub(2, -2):gsub('\\(.)', function(escaped)
-      if escaped == 'n' then return '\n' end
-      if escaped == 't' then return '\t' end
-      if escaped == 'r' then return '\r' end
-      return escaped
-    end)), nil
-  end
-
-  if first == "'" then
-    if #text < 2 or text:sub(-1) ~= "'" then
-      return nil, _yaml_error(line_number, 'unterminated single-quoted scalar')
-    end
-    return (text:sub(2, -2):gsub("''", "'")), nil
+  if first == '"' or first == "'" then
+    return _parse_quoted(text, line_number)
   end
 
   if first == '&' or first == '*' or first == '!' then
     return nil, _yaml_error(line_number, 'anchors, aliases and tags are not supported')
   end
 
-  if text == 'true' or text == 'True' or text == 'TRUE' or text == 'yes' or text == 'Yes' then
+  -- YAML 1.2, which Pandoc reads, has only these booleans. `yes` and `no` are
+  -- booleans in YAML 1.1 alone, so they stay strings, as Pandoc hands them over.
+  if text == 'true' or text == 'True' or text == 'TRUE' then
     return true, nil
   end
-  if text == 'false' or text == 'False' or text == 'FALSE' or text == 'no' or text == 'No' then
+  if text == 'false' or text == 'False' or text == 'FALSE' then
     return false, nil
   end
 
@@ -1537,19 +1659,26 @@ _compile = function(spec)
     end
   end
 
-  if type(out.required) == 'string' then
-    out.required = out.required:lower() == 'true' or out.required:lower() == 'yes'
-  end
-  if type(out.uniqueItems) == 'string' then
-    out.uniqueItems = out.uniqueItems:lower() == 'true'
-  end
-  if type(out.enumCaseInsensitive) == 'string' then
-    out.enumCaseInsensitive = out.enumCaseInsensitive:lower() == 'true'
-  end
-  if out.additionalProperties == 'false' then
-    out.additionalProperties = false
-  elseif out.additionalProperties == 'true' then
-    out.additionalProperties = true
+  -- A schema file is read as YAML 1.2, so `yes` and `no` reach here as
+  -- strings. Only `true` and `false` name a boolean, in any case. Any other
+  -- value is dropped and reported, because guessing what it meant would turn a
+  -- check on or off without telling the author.
+  for _, keyword in ipairs(BOOLEAN_KEYWORDS) do
+    local value = out[keyword]
+    -- An empty table is a mapping as well as a list, and `{}` is a descriptor.
+    local descriptor = keyword == 'additionalProperties' and type(value) == 'table'
+      and not (_is_array(value) and #value > 0)
+    if value ~= nil and type(value) ~= 'boolean' and not descriptor then
+      local flag, ok = _coerce_scalar(value, 'boolean')
+      if ok then
+        out[keyword] = flag
+      else
+        out._keyword_faults = out._keyword_faults or {}
+        out._keyword_faults[#out._keyword_faults + 1] = string.format(
+          'schema declares "%s" as "%s"; write true or false.', keyword, _format_value(value))
+        out[keyword] = nil
+      end
+    end
   end
 
   if type(out.pattern) == 'string' then
@@ -1573,7 +1702,20 @@ _compile = function(spec)
     out.additionalProperties = _compile(out.additionalProperties)
   end
 
+  -- Marks a tree that holds a keyword fault anywhere, so a tree without one
+  -- costs nothing to check.
+  out._has_faults = out._keyword_faults ~= nil
+    or (type(out.items) == 'table' and out.items._has_faults)
+    or (type(out.additionalProperties) == 'table' and out.additionalProperties._has_faults)
+  for _, property in pairs(type(out.properties) == 'table' and out.properties or {}) do
+    out._has_faults = out._has_faults or (type(property) == 'table' and property._has_faults)
+  end
+
+  -- A compiled descriptor compiles to itself. `_check_object` hands compiled
+  -- properties back to `_validate_map`, and a fresh copy would hide from the
+  -- `faults_seen` set, so a nested fault would be reported twice.
   _compiled_cache[spec] = out
+  _compiled_cache[out] = out
   return out
 end
 
@@ -1595,6 +1737,19 @@ local function _report(context, severity, path, keyword, message)
     message = message,
     severity = severity,
   })
+end
+
+--- Record a key that no descriptor declares, under the `unknown` policy.
+--- @param context table Validation context
+--- @param path string Dotted path of the undeclared key
+--- @param policy string 'error' or 'warn'
+--- @return nil
+local function _report_unknown(context, path, policy)
+  if policy == 'error' then
+    _report(context, 'error', path, 'additionalProperties', 'is not a recognised key.')
+  else
+    _report(context, 'warning', path, 'additionalProperties', 'is not a recognised key and was ignored.')
+  end
 end
 
 --- Split findings into the string arrays the public API returns.
@@ -1640,6 +1795,31 @@ local function _check_enum(value, spec, path, context)
   _report(context, 'error', path, 'enum', string.format(
     'must be one of: %s, got %s.', _format_list(spec.enum), _format_value(value)
   ))
+end
+
+--- Report the keyword faults of a descriptor and of the descriptors under it.
+--- A fault belongs to the schema and not to a value, so it is reported once at
+--- its schema path, whether or not the document supplies a value there.
+local function _check_keyword_faults(spec, path, context)
+  if type(spec) ~= 'table' or not spec._has_faults or context.faults_seen[spec] then
+    return
+  end
+  context.faults_seen[spec] = true
+  for _, message in ipairs(spec._keyword_faults or {}) do
+    _report(context, 'error', path, 'schema', message)
+  end
+  _check_keyword_faults(spec.items, path .. '.items', context)
+  _check_keyword_faults(spec.additionalProperties, path .. '.additionalProperties', context)
+  if type(spec.properties) == 'table' then
+    local keys = {}
+    for key in pairs(spec.properties) do
+      keys[#keys + 1] = key
+    end
+    table.sort(keys)
+    for _, key in ipairs(keys) do
+      _check_keyword_faults(spec.properties[key], path .. '.' .. key, context)
+    end
+  end
 end
 
 --- Check `pattern`, reporting a pattern the module cannot compile.
@@ -1986,6 +2166,34 @@ local function _declare_spelling(sources, spelling, field, base_path, context)
 end
 
 
+--- Build an absent object from the defaults that its properties declare.
+--- The members are validated as they are built, as any default is, but a
+--- `required` member is not reported: nobody wrote the object.
+--- Only a descriptor whose type is `object` alone is built. A type such as
+--- `[boolean, object]` stays absent, so a filter that tests the option for
+--- truth does not see an object that nobody asked for.
+--- @param spec table Compiled descriptor without a `default` of its own
+--- @param path string Dotted path of the object
+--- @param context table Validation context
+--- @return table|nil Object of defaults, or nil when no property declares one
+local function _build_from_defaults(spec, path, context)
+  local names = _type_names(spec.type)
+  if type(spec.properties) ~= 'table' or names == nil or #names ~= 1 or names[1] ~= 'object' then
+    return nil
+  end
+
+  -- Set on the context rather than passed as an option, so that the check of
+  -- an object `default` further down the build sees it as well.
+  local outer = context.defaults_only
+  context.defaults_only = true
+  local built = _validate_map({}, spec.properties, path, context)
+  context.defaults_only = outer
+  if next(built) == nil then
+    return nil
+  end
+  return built
+end
+
 --- Validate a map of values against a map of field descriptors.
 --- @param values table Values to validate
 --- @param descriptors table Field descriptor map
@@ -1993,7 +2201,8 @@ end
 --- @param context table Validation context
 --- @param options table|nil {unknown = 'warn'|'error'|'ignore', additional = descriptor}
 --- @return table merged Values with aliases, coercion and defaults applied
---- @return table defaulted Set of field names whose value came from `default`
+--- @return table defaulted Set of field names whose value came from `default`.
+---   An object built from the defaults of its properties is marked 'built'.
 --- @return table sources Map of every spelling the schema accepts to the
 ---   declared name it resolves to. A reader that has to answer a question
 ---   about a name the caller wrote asks this rather than walking the
@@ -2084,6 +2293,7 @@ _validate_map = function(values, descriptors, base_path, context, options)
   for _, entry in ipairs(fields) do
     local field, spec, path = entry.name, entry.spec, entry.path
     local value
+    local built = false
 
     if entry.cleared then
       value = nil
@@ -2095,14 +2305,26 @@ _validate_map = function(values, descriptors, base_path, context, options)
         value = spec.default
         merged[field] = value
         defaulted[field] = true
+      elseif value == nil then
+        -- An object without a default of its own takes one from the defaults
+        -- of its properties, at any depth. The build validated its members,
+        -- and it does not satisfy `required`: the defaults describe the
+        -- members, and the author still has to write the object.
+        value = _build_from_defaults(spec, path, context)
+        if value ~= nil then
+          merged[field] = value
+          defaulted[field] = 'built'
+          built = true
+        end
       end
     end
 
     -- An empty string is a value the author wrote. Only a missing key is
     -- absent, so `minLength`, `const` and `enum` can be tested against ''.
-    if spec.required == true and value == nil then
+    _check_keyword_faults(spec, path, context)
+    if spec.required == true and not context.defaults_only and (value == nil or built) then
       _report(context, 'error', path, 'required', 'is required but was not provided.')
-    elseif value ~= nil then
+    elseif value ~= nil and not built then
       _validate_value(value, spec, path, context)
     end
   end
@@ -2117,10 +2339,8 @@ _validate_map = function(values, descriptors, base_path, context, options)
           if coerced ~= nil then
             _validate_value(coerced, options.additional, path, context)
           end
-        elseif unknown_policy == 'error' then
-          _report(context, 'error', path, 'additionalProperties', 'is not a recognised key.')
         else
-          _report(context, 'warning', path, 'additionalProperties', 'is not a recognised key and was ignored.')
+          _report_unknown(context, path, unknown_policy)
         end
       end
     end
@@ -2132,7 +2352,7 @@ end
 --- Start a validation run.
 --- @return table Fresh validation context
 local function _new_context()
-  return { findings = {} }
+  return { findings = {}, faults_seen = {} }
 end
 
 --- Close a validation run and shape the public return values.
@@ -2159,24 +2379,50 @@ end
 --- that returns instead of unwinding, so raising here would let a caller
 --- carry on with a nil schema and fail later somewhere unrelated.
 ---
+--- `optionsKey` names the top-level metadata key that holds the options.
+--- A value that is not a valid metadata key, or that is `extensions` or
+--- `format`, is reported once and dropped, so the options are read from
+--- `extensions.<name>` as if the schema had no `optionsKey`.
+--- The keyword belongs to the v2 vocabulary, so a schema that does not declare
+--- the v2 `$schema` has it dropped with a warning.
+---
 --- @param filename string|nil Path to the schema file (defaults to '_schema.yml')
---- @return table|nil schema Schema with {['$schema'], options, shortcodes, formats, projects, attributes, classes}
+--- @return table|nil schema Schema with {['$schema'], optionsKey, options, shortcodes, formats, projects, attributes, classes, cells}
 --- @return string|nil err Why the schema could not be read
 --- @usage local schema, err = M.load_schema('_schema.yml')
 function M.load_schema(filename)
-  local raw, err = _parse_yaml_file(filename or '_schema.yml')
+  filename = filename or '_schema.yml'
+  local raw, err = _parse_yaml_file(filename)
   if err then
     return nil, err
   end
 
+  local options_key = raw.optionsKey
+  local declared = type(raw['$schema']) == 'string' and raw['$schema']:gsub('/+$', '') or nil
+  if options_key ~= nil and declared ~= M.SCHEMA_VERSION then
+    _env.warn(string.format(
+      'Schema "%s": optionsKey is ignored; it needs the v2 "$schema", so options are read from extensions.<name> instead.',
+      filename))
+    options_key = nil
+  end
+  if options_key ~= nil and not _is_options_key(options_key) then
+    _env.warn(string.format(
+      'Schema "%s": optionsKey %q is ignored; it must match ^[A-Za-z][A-Za-z0-9_-]*$ '
+        .. 'and must not be "extensions" or "format".',
+      filename, tostring(options_key)))
+    options_key = nil
+  end
+
   return {
     ['$schema'] = raw['$schema'],
+    optionsKey = options_key,
     options = raw.options or {},
     shortcodes = raw.shortcodes or {},
     formats = raw.formats or {},
     projects = raw.projects or {},
     attributes = raw.attributes or {},
     classes = raw.classes or {},
+    cells = raw.cells or {},
   }, nil
 end
 
@@ -2258,6 +2504,7 @@ function M.validate_arguments(args, argument_specs, options)
     end
     merged[name] = value
 
+    _check_keyword_faults(spec, path, context)
     if spec.required == true and value == nil then
       _report(context, 'error', path, 'required', 'is required but was not provided.')
     elseif value ~= nil then
@@ -2309,11 +2556,13 @@ function M.validate_shortcode(name, args, kwargs, entry, options)
 
   local declared = type(entry.attributes) == 'table'
   local spellings
+  local defaulted = {}
   if declared then
-    local attributes, _, resolved = _validate_map(kwargs or {}, entry.attributes, name, context, {
+    local attributes, filled, resolved = _validate_map(kwargs or {}, entry.attributes, name, context, {
       unknown = options.unknown or 'warn',
     })
     merged.attributes = attributes
+    defaulted = filled
     spellings = resolved
   end
 
@@ -2337,10 +2586,13 @@ function M.validate_shortcode(name, args, kwargs, entry, options)
     -- That is the opposite of `dependentRequired` above, which asks what
     -- the author wrote and treats a default as an annotation nobody
     -- supplied. Neither reading is a bug: they answer different questions
-    -- about the same instance.
+    -- about the same instance. An object built from the defaults of its
+    -- properties is the exception, as it is for `required` on a descriptor:
+    -- the author still has to write the object.
     local function _required_satisfied(required)
       local field = (spellings and _lookup(spellings, required)) or required
-      if _lookup(merged.attributes, field) ~= nil then
+      local value, key = _lookup(merged.attributes, field)
+      if value ~= nil and defaulted[key] ~= 'built' then
         return true
       end
       if not declared then
@@ -2360,11 +2612,54 @@ function M.validate_shortcode(name, args, kwargs, entry, options)
   return _finish(context, merged)
 end
 
---- Validate Pandoc element attributes against one group of the `attributes`
---- section. Undeclared attributes are ignored by default, because a Pandoc
+--- List the spellings a field descriptor accepts: its name and its aliases.
+--- @param field string Declared name of the field
+--- @param descriptor any Field descriptor
+--- @return table spellings Array of names
+local function _spellings(field, descriptor)
+  local spellings = { field }
+  if type(descriptor) == 'table' and type(descriptor.aliases) == 'table' then
+    for _, alias in ipairs(descriptor.aliases) do
+      spellings[#spellings + 1] = alias
+    end
+  end
+  return spellings
+end
+
+--- Tell whether an earlier attribute group owns a field: under its name,
+--- under one of its aliases, or as the `replaceWith` target of its
+--- deprecation, which would forward the value into the owned field.
+--- @param claimed table|nil Set of the spellings that earlier groups accept
+--- @param field string Declared name of the field
+--- @param descriptor any Field descriptor
+--- @return boolean
+local function _is_claimed(claimed, field, descriptor)
+  if claimed == nil then
+    return false
+  end
+  for _, spelling in ipairs(_spellings(field, descriptor)) do
+    if _lookup(claimed, spelling) ~= nil then
+      return true
+    end
+  end
+  local deprecated = type(descriptor) == 'table' and descriptor.deprecated
+  return type(deprecated) == 'table' and _lookup(claimed, deprecated.replaceWith) ~= nil
+end
+
+--- Validate Pandoc element attributes against one or more groups of the
+--- `attributes` section. Group keys match without regard to case. The groups
+--- apply in the order given, and a group named twice applies once. The first
+--- group that declares a field owns it: its default and its constraints apply,
+--- and a later group skips that field, so one attribute gets at most one
+--- finding. A later field whose deprecation forwards to an owned field is
+--- skipped too, and its spellings still count as declared. Undeclared attributes are ignored by default, because a Pandoc
 --- element legitimately carries attributes from Quarto and other filters.
+--- With `unknown = 'warn'` or `'error'`, a key is reported only when no
+--- applied group declares it, under the path of the first group that applied,
+--- and nothing is reported when no group applies.
 --- @param attributes table Map of attribute values
---- @param group string Group key, such as a class, identifier or element name
+--- @param group string|table Group key, such as a class, identifier or
+---   element name, or an array of group keys, most specific first
 --- @param schema table Loaded schema
 --- @param options table|nil {unknown = 'warn'|'error'|'ignore'}
 --- @return boolean valid
@@ -2375,15 +2670,120 @@ end
 --- @usage local valid, errors, warnings, merged = M.validate_attributes(el.attributes, 'callout-note', schema)
 function M.validate_attributes(attributes, group, schema, options)
   options = options or {}
-  local descriptors = schema and schema.attributes and _lookup(schema.attributes, group) or nil
+  attributes = attributes or {}
+  local names = type(group) == 'table' and group or { group }
+  local groups = schema and schema.attributes
 
   local context = _new_context()
-  if descriptors == nil then
-    return _finish(context, attributes or {})
+  local merged = attributes
+  local applied = {}
+  local claimed
+  local first_group
+  for _, name in ipairs(names) do
+    local descriptors, group_key = _lookup_any_case(groups, name)
+    if type(descriptors) == 'table' and not applied[descriptors] then
+      applied[descriptors] = true
+      local unowned = {}
+      local skipped = {}
+      for field, descriptor in pairs(descriptors) do
+        if _is_claimed(claimed, field, descriptor) then
+          for _, spelling in ipairs(_spellings(field, descriptor)) do
+            skipped[#skipped + 1] = spelling
+          end
+        else
+          unowned[field] = descriptor
+        end
+      end
+      local group_merged, _, sources = _validate_map(merged, unowned, group_key, context, { unknown = 'ignore' })
+      merged = group_merged
+      claimed = claimed or {}
+      first_group = first_group or group_key
+      for spelling in pairs(sources) do
+        claimed[spelling] = true
+      end
+      for _, spelling in ipairs(skipped) do
+        claimed[spelling] = true
+      end
+    end
   end
 
-  local merged = _validate_map(attributes or {}, descriptors, group, context, {
-    unknown = options.unknown or 'ignore',
+  local unknown_policy = options.unknown or 'ignore'
+  if claimed and unknown_policy ~= 'ignore' then
+    for key in pairs(attributes) do
+      if not claimed[key] then
+        _report_unknown(context, first_group .. '.' .. tostring(key), unknown_policy)
+      end
+    end
+  end
+
+  return _finish(context, merged)
+end
+
+--- Validate the attributes of one Pandoc element against every group of the
+--- `attributes` section that applies to it. The most specific group applies
+--- first: the group of each class of the element, in the order the element
+--- carries them, then the group named after the identifier prefix (the text
+--- before the first hyphen, so `modal` for `modal-example`), then the group
+--- named after the element type, then `_any`. A class with no group, declared
+--- in `classes` or not, adds nothing. The merging and the `unknown` policy are
+--- those of `validate_attributes` with a list of groups.
+--- @param element_type string|nil Pandoc element type, such as 'Div' or 'CodeBlock'
+--- @param classes table|nil Array of the element's classes
+--- @param identifier string|nil The element's identifier
+--- @param attributes table Map of attribute values
+--- @param schema table Loaded schema
+--- @param options table|nil {unknown = 'warn'|'error'|'ignore'}
+--- @return boolean valid
+--- @return table errors
+--- @return table warnings
+--- @return table merged
+--- @return table findings
+--- @usage local valid, errors, warnings, merged = M.validate_element(el.t, el.classes, el.identifier, el.attributes, schema)
+function M.validate_element(element_type, classes, identifier, attributes, schema, options)
+  local names = {}
+  for _, class in ipairs(classes or {}) do
+    names[#names + 1] = class
+  end
+  local prefix = type(identifier) == 'string' and identifier:match('^([^-]+)%-')
+  if prefix then
+    names[#names + 1] = prefix
+  end
+  if type(element_type) == 'string' then
+    names[#names + 1] = element_type
+  end
+  names[#names + 1] = '_any'
+  return M.validate_attributes(attributes, names, schema, options)
+end
+
+--- Validate the comment-pipe options of one code cell against the `cells`
+--- section. The language is matched case-insensitively, because Quarto treats
+--- `{Typst}` and `{typst}` as the same cell language. Undeclared options are
+--- ignored by default, because a cell legitimately carries options from Quarto
+--- and from other filters.
+--- @param options table Map of option values, as read from the comment-pipe lines
+--- @param language string Cell language, such as 'typst'
+--- @param schema table Loaded schema
+--- @param opts table|nil {unknown = 'warn'|'error'|'ignore'}
+--- @return boolean valid
+--- @return table errors
+--- @return table warnings
+--- @return table merged
+--- @return table findings
+--- @usage local valid, errors, warnings, merged = M.validate_cells(cell_options, 'typst', schema)
+function M.validate_cells(options, language, schema, opts)
+  opts = opts or {}
+  local entry
+  if schema and type(schema.cells) == 'table' and type(language) == 'string' then
+    entry = _lookup_any_case(schema.cells, language)
+  end
+
+  local context = _new_context()
+  if type(entry) ~= 'table' or type(entry.options) ~= 'table' then
+    return _finish(context, options or {})
+  end
+
+  local merged = _validate_map(options or {}, entry.options, language, context, {
+    unknown = opts.unknown or 'ignore',
   })
   return _finish(context, merged)
 end
@@ -2437,8 +2837,8 @@ function M.validate_format(meta, format, schema, options)
     if type(spec) == 'table' and type(spec.aliases) == 'table' then
       for _, alias in ipairs(spec.aliases) do
         -- A schema file is not read against the meta-schema, so an unquoted
-        -- `no` reaches here as a boolean. `_lookup` skips a key that is not a
-        -- string everywhere else, and so does this.
+        -- `true` or `1` reaches here as a boolean or a number. `_lookup` skips
+        -- a key that is not a string everywhere else, and so does this.
         if type(alias) == 'string' then
           local normalised = (alias:gsub('_', '-'))
           if not listed[normalised] then
@@ -2471,16 +2871,56 @@ function M.validate_format(meta, format, schema, options)
   return _finish(context, merged)
 end
 
+--- Name the kind of a metadata value in YAML words, for a warning.
+--- Pandoc type names such as `Inlines` mean nothing to a document author.
+--- @param value any Metadata value
+--- @return string Phrase such as "a string", "a list" or "a boolean"
+local function _describe_meta_kind(value)
+  local kind = _env.pandoc_type(value)
+  if kind == 'boolean' then
+    return 'a boolean'
+  end
+  if kind == 'List' then
+    return 'a list'
+  end
+  if kind == 'string' or kind == 'Inlines' or kind == 'Inline'
+    or kind == 'Blocks' or kind == 'Block' then
+    return 'a string'
+  end
+  return 'a ' .. tostring(kind)
+end
+
 --- Extract an extension's options from document metadata.
---- Reads `meta.extensions[extension_name]` and converts Pandoc values to
+--- Reads `meta[options_key]` when `options_key` is given, and
+--- `meta.extensions[extension_name]` otherwise. Converts Pandoc values to
 --- native Lua values, keeping every key exactly as the document wrote it.
+--- A block that is not a map, such as `revealjs-demo: true`, is reported once
+--- and gives no options, rather than raising on `pairs()`.
 --- @param meta table Document metadata
 --- @param extension_name string Extension name
---- @return table Map of option values
+--- @param options_key string|nil Top-level metadata key that holds the options (the schema's `optionsKey`)
+--- @return table Map of option values, empty when the block is absent or not a map
 --- @usage local options = M.extract_meta_options(meta, 'iconify')
-function M.extract_meta_options(meta, extension_name)
-  local extension_meta = meta and meta['extensions'] and meta['extensions'][extension_name]
-  if not extension_meta then
+--- @usage local options = M.extract_meta_options(meta, 'codefrag', 'revealjs-codefrag')
+function M.extract_meta_options(meta, extension_name, options_key)
+  local extension_meta, path
+  if options_key ~= nil then
+    extension_meta = meta and meta[options_key]
+    path = options_key
+  else
+    extension_meta = meta and meta['extensions'] and meta['extensions'][extension_name]
+    path = 'extensions.' .. tostring(extension_name)
+  end
+  -- A bare key such as `revealjs-demo:` is YAML null, which Pandoc delivers
+  -- as an empty string, so it counts as absent.
+  if extension_meta == nil or extension_meta == '' then
+    return {}
+  end
+
+  if not _is_meta_map(extension_meta) then
+    _env.warn(string.format(
+      'Extension "%s": "%s" should be a map of options, not %s; it is ignored.',
+      extension_name, path, _describe_meta_kind(extension_meta)))
     return {}
   end
 
@@ -2494,6 +2934,8 @@ end
 --- Load a schema, validate an extension's options, and log the outcome.
 --- A schema that cannot be loaded is reported and the render continues with
 --- no validated options, rather than aborting on a configuration file.
+--- The options are read from the key that the schema names in `optionsKey`,
+--- or from `extensions.<extension_name>` when it names none.
 --- @param meta table Document metadata
 --- @param extension_name string Extension name
 --- @param schema_path string Path to the schema file, resolved by the caller
@@ -2511,7 +2953,7 @@ function M.validate_options(meta, extension_name, schema_path, options)
     return {}
   end
 
-  local values = M.extract_meta_options(meta, extension_name)
+  local values = M.extract_meta_options(meta, extension_name, schema.optionsKey)
   local valid, errors, warnings, merged = M.validate(values, schema.options, options)
 
   if #warnings > 0 then
