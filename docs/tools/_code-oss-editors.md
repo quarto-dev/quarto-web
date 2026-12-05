@@ -39,9 +39,9 @@ The **Quarto: Preview** command renders the default format of the currently acti
 
 When you execute **Preview Format**, you'll see a quick pick list of formats to choose from (any formats declared in the document as well as some standard formats like PDF and MS Word):
 
-![](/docs/tools/images/{{< meta tool.prefix >}}-preview-format.png){.border .light-content fig-alt='The top of the {{< meta tool.name >}} editor. The command pallette shows a quick pick list of available formats to preview.'}
+![](/docs/tools/images/{{< meta tool.prefix >}}-preview-format.png){.border .light-content fig-alt='The top of the {{< meta tool.name >}} editor. The command palette shows a quick pick list of available formats to preview.'}
 
-![](/docs/tools/images/{{< meta tool.prefix >}}-preview-format-dark.png){.border .dark-content fig-alt='The top of the {{< meta tool.name >}} editor. The command pallette shows a quick pick list of available formats to preview.'}
+![](/docs/tools/images/{{< meta tool.prefix >}}-preview-format-dark.png){.border .dark-content fig-alt='The top of the {{< meta tool.name >}} editor. The command palette shows a quick pick list of available formats to preview.'}
 
 After previewing a different format, the **Quarto: Preview** command and <kbd>Ctrl+Shift+K</kbd> keyboard shortcut will be automatically rebound to the newly selected format for the duration of the current preview. To switch back to previewing the original format, use  **Quarto: Preview Format** command again.
 
