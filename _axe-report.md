@@ -1,8 +1,8 @@
-Results for [prerelease.quarto.org](https://prerelease.quarto.org) at commit [`7fb123f2d`](https://github.com/quarto-dev/quarto-web/tree/7fb123f2d86728a7a1aea987ffb57f92f0805c8d), scanned November 30, 2026.
+Results for [prerelease.quarto.org](https://prerelease.quarto.org) at commit [`d02ee722e`](https://github.com/quarto-dev/quarto-web/tree/d02ee722ebdd78a7e8b9b28f9d0fa5d58d983916), scanned December 7, 2026.
 
 # axe site audit
 
-377 pages · 1428/1428 cells ok · axe-core 4.10.3 · Quarto 1.12.3 · generated 2026-11-30T06:29:31.448Z
+378 pages · 1432/1432 cells ok · axe-core 4.10.3 · Quarto 1.12.3 · generated 2026-12-07T06:30:42.207Z
 
 > **Partial scan** (`--exclude docs/get-started/*/index.html,docs/manuscripts/authoring/index.html`) — counts describe this subset, not the whole site. A one-page rescan proves an instance is gone, not that the finding is fixed on other pages.
 
@@ -185,8 +185,8 @@ Reference: <https://dequeuniversity.com/rules/axe/4.10/empty-table-header?applic
 | `color-contrast-0e3605` | WCAG 2.0 AA | serious | 1 | 15 | third-party: dygraphs, rstudio/dygraphs#241. dygraph.js 1.1.1 sets the axis-label color in an inline style, so CSS cannot change it. Clears when the R dygraphs package bundles dygraph.js 2.0 or later. Scoped to this page because the same signature on penguins-preview.html is a Quarto defect. |
 | `color-contrast-342bf5` | WCAG 2.0 AA | serious | 2 | 5 | upstream: quarto-dev/quarto-cli#14959. revealjs line highlighting fades the other lines to opacity 0.4. No opacity value meets 4.5:1 and still shows the highlight. |
 | `color-contrast-9cb880` | WCAG 2.0 AA | serious | 2 | 2 | third-party: leaflet, no upstream issue. The link color of the leaflet attribution control does not change in the Quarto dark theme, because leaflet.css has no dark theme. |
-| `color-contrast-a80056` | WCAG 2.0 AA | serious | 2 | 2 | third-party: leaflet, no upstream issue. The text color of the leaflet attribution control does not change in the Quarto dark theme, because leaflet.css has no dark theme. |
 | `color-contrast-eb795e` | WCAG 2.0 AA | serious | 1 | 2 | upstream: quarto-dev/quarto-cli#14959. revealjs line highlighting fades the other lines to opacity 0.4. No opacity value meets 4.5:1 and still shows the highlight. |
+| `color-contrast-a80056` | WCAG 2.0 AA | serious | 1 | 1 | third-party: leaflet, no upstream issue. The text color of the leaflet attribution control does not change in the Quarto dark theme, because leaflet.css has no dark theme. |
 | `color-contrast-625978` | WCAG 2.0 AA | serious | 1 | 1 | upstream: quarto-dev/quarto-cli#14962. The default revealjs $link-color #2a76dd is 4.44:1 on #fff, which fails for small text such as the footer link. Flagged only at 320x568; at wider viewports reveal.js scales the slide and axe marks the contrast incomplete. Scoped to the demo deck. |
 | `color-contrast-650337` | WCAG 2.0 AA | serious | 1 | 1 | upstream: quarto-dev/quarto-cli#14963. Below 30em, the selected revealjs tab has a #bbbbbb fill, so its #2a76dd text is 2.31:1. Scoped to the tabset example. |
 | `region-4d3a2b` | Best Practice | moderate | 2 | 2 | upstream: quarto-dev/quarto-cli#14969. The collapsed TOC toggle is a plain &lt;div&gt; outside every landmark, and a keyboard cannot reach or open it. Flagged only at 320px, where a .column-page-right image on these pages covers the margin TOC. |
@@ -236,7 +236,7 @@ Reference: <https://dequeuniversity.com/rules/axe/4.10/empty-table-header?applic
 - `docs/prerelease/1.4/script-r.html` → `../../computations/render-scripts.html`
 - `docs/prerelease/1.4/script.html` → `../../computations/render-scripts.html`
 - `docs/prerelease/1.4/typst.html` → `../../output-formats/typst.html`
-- `docs/prerelease/1.5/lipsum.html` → `../../authoring/placeholder.html`
+- `docs/prerelease/1.5/lipsum.html` → `../../authoring/lipsum.html`
 - `docs/prerelease/1.5/lua-table-processing.html` → `../../authoring/tables.html`
 - `docs/prerelease/1.5/pre-render.html` → `../../projects/scripts.html`
 - `docs/prerelease/1.5/website-drafts.html` → `../../websites/website-drafts.html`
