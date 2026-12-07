@@ -48,6 +48,16 @@ local force_mentions_set = {}
 --- @type boolean Whether to show visible platform badges
 local show_platform_badge = true
 
+--- @type boolean Whether to create a link without a badge or platform label
+local bare_links = false
+
+--- Metadata keys whose references become links.
+--- Writers turn these values into plain text for the `<title>` tag, the
+--- `<meta>` tags and the PDF properties, so a reference in them becomes a link
+--- with no badge and no platform label. Other keys, such as `pagetitle` or a
+--- `url` in an author entry, keep their value as written.
+local LINKED_METADATA_KEYS = { 'title', 'subtitle', 'description', 'abstract' }
+
 --- @type string Badge position: "after" or "before"
 local badge_position = 'after'
 
@@ -83,6 +93,17 @@ local COMMIT_SHA_SHORT_LENGTH = 7
 
 --- @type integer Minimum length for a valid git commit SHA
 local COMMIT_SHA_MIN_LENGTH = 7
+
+--- @type table<integer, string> URL anchors of an issue or pull request comment:
+--- GitHub and Gitea (`issuecomment-`, `discussion_r`, `pullrequestreview-`),
+--- GitLab (`note_`) and Bitbucket (`comment-`)
+local COMMENT_ANCHOR_PATTERNS = {
+  '^issuecomment%-%d+$',
+  '^discussion_r%d+$',
+  '^pullrequestreview%-%d+$',
+  '^note_%d+$',
+  '^comment%-%d+$',
+}
 
 --- @type string Class Quarto puts on the markdown-pipeline envelope elements
 local MARKDOWN_ENVELOPE_CLASS = 'quarto-markdown-envelope-contents'
@@ -315,6 +336,15 @@ local function parse_repo_url(url)
   return nil, nil, nil
 end
 
+--- Replace each `{key}` placeholder in a URL format with its value.
+--- The values are inserted as is, so a `%` in a value stays a literal `%`.
+--- @param url_format string The URL format, e.g. `/{repo}/issues/{number}`
+--- @param values table<string, string> The value for each placeholder name
+--- @return string The URL format with its placeholders replaced
+local function fill_url_format(url_format, values)
+  return (url_format:gsub('{(%w+)}', values))
+end
+
 --- Create a link with platform label
 --- @param text string|nil The link text
 --- @param uri string|nil The URI
@@ -325,9 +355,13 @@ local function create_platform_link(text, uri, platform_name)
     return nil
   end
 
+  local link_content = { pandoc.Str(text --[[@as string]]) }
+  if bare_links then
+    return pandoc.Link(link_content, uri --[[@as string]])
+  end
+
   local platform_label = platforms.get_platform_display_name(platform_name --[[@as string]])
 
-  local link_content = { pandoc.Str(text --[[@as string]]) }
   local link_attr = pandoc.Attr('', {}, {})
 
   if quarto.doc.is_format("html:js") or quarto.doc.is_format("html") then
@@ -650,7 +684,7 @@ end
 --- @param username string The username
 --- @return pandoc.Inlines The prefix, the mention link, and the suffix
 local function mention_inlines(config, citation, username)
-  local uri = base_url .. config.url_formats.user:gsub('{username}', username)
+  local uri = base_url .. fill_url_format(config.url_formats.user, { username = username })
   local inlines = pandoc.Inlines({})
   if #citation.prefix > 0 then
     inlines:extend(citation.prefix)
@@ -748,7 +782,24 @@ local function match_commit_reference(config, text)
   return nil, nil, nil
 end
 
+--- Split a comment anchor from the end of a URL.
+--- @param text string The token text
+--- @return string The URL without its comment anchor, or the text unchanged
+--- @return boolean True if the text ended with a comment anchor
+local function split_comment_anchor(text)
+  local url, anchor = text:match('^([^#]+)#(.+)$')
+  if url then
+    for _, pattern in ipairs(COMMENT_ANCHOR_PATTERNS) do
+      if anchor:match(pattern) then
+        return url, true
+      end
+    end
+  end
+  return text, false
+end
+
 --- Process issues and merge requests
+--- A comment URL keeps its full target, and its text gets a ` (comment)` suffix.
 --- @param elem pandoc.Str The string element to process
 --- @param current_platform string The current platform name
 --- @param current_base_url string The current base URL
@@ -779,20 +830,25 @@ local function process_issues_and_mrs(elem, current_platform, current_base_url)
     end
   end
 
+  local is_comment = false
   if not number then
+    local url_text
+    url_text, is_comment = split_comment_anchor(text)
     local all_platform_names = get_all_platform_names()
     for _, platform_name in ipairs(all_platform_names) do
       local platform_config = get_platform_config(platform_name)
       if platform_config then
         local platform_base_url = platform_config.base_url
         local escaped_platform_url = str.escape_pattern(platform_base_url)
-        local url_pattern_issue = '^' .. escaped_platform_url .. '/([^/]+/[^/]+)/%-?/?issues?/(%d+)'
-        local url_pattern_mr = '^' .. escaped_platform_url .. '/([^/]+/[^/]+)/%-?/?merge[_%-]requests/(%d+)'
-        local url_pattern_pull_requests = '^' .. escaped_platform_url .. '/([^/]+/[^/]+)/%-?/?pull%-requests/(%d+)'
-        local url_pattern_pull = '^' .. escaped_platform_url .. '/([^/]+/[^/]+)/%-?/?pulls?/(%d+)'
+        local url_prefix = '^' .. escaped_platform_url .. '/([^/]+/[^/]+)/%-?/?'
+        local url_suffix = '/(%d+)/?$'
+        local url_pattern_issue = url_prefix .. 'issues?' .. url_suffix
+        local url_pattern_mr = url_prefix .. 'merge[_%-]requests' .. url_suffix
+        local url_pattern_pull_requests = url_prefix .. 'pull%-requests' .. url_suffix
+        local url_pattern_pull = url_prefix .. 'pulls?' .. url_suffix
 
-        if text:match(url_pattern_issue) then
-          repo, number = text:match(url_pattern_issue)
+        if url_text:match(url_pattern_issue) then
+          repo, number = url_text:match(url_pattern_issue)
           ref_type = 'issue'
           if repo == repository_name then
             short_link = '#' .. number
@@ -803,8 +859,8 @@ local function process_issues_and_mrs(elem, current_platform, current_base_url)
           matched_base_url = platform_base_url
           config = platform_config
           break
-        elseif text:match(url_pattern_mr) then
-          repo, number = text:match(url_pattern_mr)
+        elseif url_text:match(url_pattern_mr) then
+          repo, number = url_text:match(url_pattern_mr)
           ref_type = 'merge_request'
           if repo == repository_name then
             short_link = '!' .. number
@@ -815,8 +871,8 @@ local function process_issues_and_mrs(elem, current_platform, current_base_url)
           matched_base_url = platform_base_url
           config = platform_config
           break
-        elseif text:match(url_pattern_pull_requests) then
-          repo, number = text:match(url_pattern_pull_requests)
+        elseif url_text:match(url_pattern_pull_requests) then
+          repo, number = url_text:match(url_pattern_pull_requests)
           ref_type = 'pull'
           if repo == repository_name then
             short_link = '#' .. number
@@ -827,8 +883,8 @@ local function process_issues_and_mrs(elem, current_platform, current_base_url)
           matched_base_url = platform_base_url
           config = platform_config
           break
-        elseif text:match(url_pattern_pull) then
-          repo, number = text:match(url_pattern_pull)
+        elseif url_text:match(url_pattern_pull) then
+          repo, number = url_text:match(url_pattern_pull)
           ref_type = 'pull'
           if repo == repository_name then
             short_link = '#' .. number
@@ -855,7 +911,11 @@ local function process_issues_and_mrs(elem, current_platform, current_base_url)
     end
 
     if url_format then
-      local uri = matched_base_url .. url_format:gsub("{repo}", repo):gsub("{number}", number)
+      local uri = is_comment and text
+          or (matched_base_url .. fill_url_format(url_format, { repo = repo, number = number }))
+      if is_comment then
+        short_link = short_link .. ' (comment)'
+      end
       return create_platform_link(short_link, uri, matched_platform), matched_platform, matched_base_url
     end
   end
@@ -887,7 +947,7 @@ local function process_users(elem, current_platform)
       local username = path and match_username(platform_config, '@' .. path)
       if username then
         local url_format = platform_config.url_formats.user
-        local uri = platform_base_url .. url_format:gsub('{username}', username)
+        local uri = platform_base_url .. fill_url_format(url_format, { username = username })
         return create_platform_link('@' .. username, uri, platform_name), platform_name, platform_base_url
       end
     end
@@ -950,7 +1010,7 @@ local function process_commits(elem, current_platform, current_base_url)
       and commit_sha:len() >= COMMIT_SHA_MIN_LENGTH
       and commit_sha:len() <= COMMIT_SHA_FULL_LENGTH then
     local url_format = config.url_formats.commit
-    local uri = matched_base_url .. url_format:gsub("{repo}", repo):gsub("{sha}", commit_sha)
+    local uri = matched_base_url .. fill_url_format(url_format, { repo = repo, sha = commit_sha })
     return create_platform_link(short_link, uri, matched_platform), matched_platform, matched_base_url
   end
 
@@ -1021,14 +1081,12 @@ local function process_gitlink(elem)
   if not platform or not base_url or str.is_empty(platform) then
     return elem
   end
-  -- When link normalisation is disabled, leave bare URL tokens alone.
+  -- When link normalisation is disabled, leave every token that holds a URL
+  -- alone, wherever the URL starts, e.g. `(https://...)`.
   -- Pandoc represents the visible text of an autolink as a Str inside the
-  -- Link element, so skipping URL-shaped tokens preserves the URL text.
-  if not normalize_links then
-    local t = elem.text
-    if t and (t:sub(1, 7) == 'http://' or t:sub(1, 8) == 'https://') then
-      return elem
-    end
+  -- Link element, so skipping these tokens preserves the URL text.
+  if not normalize_links and elem.text:find('https?://') then
+    return elem
   end
 
   -- Fast path: match the raw text directly, including bare comma-separated
@@ -1243,6 +1301,31 @@ local function envelope_safe_pass(handlers)
   return handlers
 end
 
+--- Turn element handlers into a pass over the body and `LINKED_METADATA_KEYS`.
+--- An `Inlines` value is walked inside a `Plain` block, so that the Bitbucket
+--- multi-word pass, which handles `Plain` and `Para`, reaches it.
+--- @param handlers table The element handlers for the pass
+--- @return table The filter table for the pass
+local function document_pass(handlers)
+  return {
+    Pandoc = function(doc)
+      doc.blocks = doc.blocks:walk(handlers)
+      bare_links = true
+      for _, key in ipairs(LINKED_METADATA_KEYS) do
+        local value = doc.meta[key]
+        local kind = pandoc.utils.type(value)
+        if kind == 'Inlines' then
+          doc.meta[key] = pandoc.Blocks({ pandoc.Plain(value) }):walk(handlers)[1].content
+        elseif kind == 'Blocks' then
+          doc.meta[key] = value:walk(handlers)
+        end
+      end
+      bare_links = false
+      return doc
+    end
+  }
+end
+
 --- Pandoc filter configuration
 --- Defines the order of filter execution:
 --- 1. Get repository information from metadata
@@ -1251,13 +1334,14 @@ end
 --- 4. Process link elements to shorten URLs used as link text
 --- 5. Process string elements for Git hosting patterns
 --- 6. Process citations for Git hosting mentions
+--- Passes 3 to 6 walk the body and `LINKED_METADATA_KEYS` only.
 --- `Meta` stays ungated, so the navbar widget is set up with `enabled: false`
 --- and `widget.enabled: true`. Every other pass runs only when `enabled` is on.
 return check.guard(checker, {
   { Meta = get_repository },
   { Pandoc = get_references },
-  { Plain = process_inlines, Para = process_inlines },
-  envelope_safe_pass({ Link = process_link }),
-  envelope_safe_pass({ Str = process_gitlink_topdown }),
-  envelope_safe_pass({ Cite = process_mentions })
+  document_pass({ Plain = process_inlines, Para = process_inlines }),
+  document_pass(envelope_safe_pass({ Link = process_link })),
+  document_pass(envelope_safe_pass({ Str = process_gitlink_topdown })),
+  document_pass(envelope_safe_pass({ Cite = process_mentions }))
 }, { ungated = { 'Meta' } })
