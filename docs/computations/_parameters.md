@@ -50,7 +50,7 @@ params:
 
 The parameters are available in the `params` list:
 
-````python
+````r
 ```{{r}}
 params$alpha
 ```
