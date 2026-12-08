@@ -60,7 +60,7 @@ The following Sass Variables can be specified within SCSS files (note that these
 +---------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 | `$code-block-bg-padding`        | The padding applied to the code block. Defaults to `0.4em`.                                                                                                      |
 +---------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------+
-| `$code-block-bg-alpha`          | The amount to alter the transparency fo the `progress-bg` color. This is not used if an explicit background color is set. Defaults to `-0.35`.                   |
+| `$code-block-bg-alpha`          | The amount to alter the transparency of the `progress-bg` color. This is not used if an explicit background color is set. Defaults to `-0.35`.                   |
 +---------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
 #### Code Annotation
