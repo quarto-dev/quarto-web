@@ -34,12 +34,12 @@ If you are creating a project extension for another publishing system that inclu
 ```{.yaml filename="_quarto.yml"}
 project:
   type: {{< meta project-type >}}
-    preview:
-      serve:
-        cmd: "hugo serve --port {port} --bind {host} --navigateToChanged"
-        env:
-          HUGO_RELATIVEURLS: "true"
-        ready: "Web Server is available at"
+  preview:
+    serve:
+      cmd: "hugo serve --port {port} --bind {host} --navigateToChanged"
+      env:
+        HUGO_RELATIVEURLS: "true"
+      ready: "Web Server is available at"
 ```
 
 ::: {#table-serve}

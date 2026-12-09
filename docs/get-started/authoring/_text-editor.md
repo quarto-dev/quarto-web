@@ -194,7 +194,7 @@ There are lots of options available for controlling how the table of contents an
 You can use LaTeX equations within markdown.
 
 ``` markdown
-Einstein's theory of special relatively that expresses the equivalence of mass and energy:
+Einstein's theory of special relativity that expresses the equivalence of mass and energy:
 
 $E = mc^{2}$
 ```
@@ -202,7 +202,7 @@ $E = mc^{2}$
 This appears as follows when rendered.
 
 ::: {.card style="padding: 10px;"}
-Einstein's theory of special relatively that expresses the equivalence of mass and energy:
+Einstein's theory of special relativity that expresses the equivalence of mass and energy:
 
 $E = mc^{2}$
 :::
