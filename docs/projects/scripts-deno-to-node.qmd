@@ -1,0 +1,19 @@
+---
+title: "Migrating Quarto scripts from Deno to Node.js"
+---
+
+Quarto 1.12 still uses [Deno](https://deno.com/) to run TypeScript and JavaScript scripts. It prints a notice to let you know that [Node.js](https://nodejs.org/) will become the default in Quarto 1.13. The notice does not change how your scripts run, and you do not need to update them for 1.12.
+
+## Which scripts are affected?
+
+The change applies to TypeScript and JavaScript scripts that Quarto runs via `quarto run`, [project `pre-render` and `post-render` hooks](scripts.qmd#pre-and-post-render), or [Jupyter notebook filters](/docs/extensions/nbfilter.qmd) (`ipynb-filters`). Scripts in other languages are not affected.
+
+## Preparing for Quarto 1.13
+
+Check your scripts for calls to the Deno API (such as `Deno.readTextFile`) and imports from Quarto’s bundled Deno standard library (`stdlib/*`). These are the parts of a script that may need changes to run on Node.js.
+
+Deno will still be available as an option in Quarto 1.13. We’ll update this guide with compatibility details and instructions for keeping a script on Deno when the new runtime is available.
+
+## Hiding the notice in Quarto 1.12
+
+Set the [environment variable](/docs/advanced/environment-vars.qmd#variables-quarto-inspects) `QUARTO_RUN_DENO_NOTICE=0` to hide the notice. This only hides the message; Quarto still runs the script on Deno.
