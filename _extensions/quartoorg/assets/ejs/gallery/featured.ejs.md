@@ -35,7 +35,7 @@
           <% if (item.author) { %><p class="who">by <%= item.author %></p><% } %>
           <% if (item.description) { %><p class="why"><%= item.description %></p><% } %>
           <div class="foot">
-            <% if (item.live) { %><a href="<%- item.live %>" target="_blank" rel="noopener noreferrer" aria-label="Live demo of <%= item.name || item.title %>, opens in new window">Live &#8599;</a><% } %>
+            <% if (item.live) { %><a href="<%- item.live %>" target="_blank" rel="noopener noreferrer" aria-label="Live demo of <%= item.name || item.title %>, opens in new window">Live <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a><% } %>
             <% if (item.code) { %><a href="<%- item.code %>" target="_blank" rel="noopener noreferrer" aria-label="Source for <%= item.name || item.title %>, opens in new window">&lt;/&gt; Source</a><% } %>
           </div>
         </div>
