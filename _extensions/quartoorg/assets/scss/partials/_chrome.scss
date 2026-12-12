@@ -15,7 +15,7 @@
 #quarto-sidebar,
 #quarto-sidebarnav-toggle {
   .sidebar-item {
-    margin: 0;
+    margin: 0 0 2px;
   }
 
   .sidebar-section {
@@ -69,14 +69,29 @@
       outline: 0;
     }
 
-    &:hover {
-      background: color-mix(in srgb, var(--qorg-brand) 8%, transparent);
+    &:hover > .sidebar-link,
+    &:hover > .sidebar-item-toggle {
+      color: var(--qorg-ink);
     }
 
     &:has(> .sidebar-link.active) {
       background: color-mix(in srgb, var(--qorg-brand) 16%, transparent);
       outline: 1px solid transparent;
       outline-offset: -1px;
+    }
+  }
+
+  // A section whose first child links to the same page as the section: only
+  // the child shows as current.
+  .sidebar-item-section:has(> ul .sidebar-link.active) > .sidebar-item-container.sidebar-item-container:has(> .sidebar-link.active) {
+    background: transparent;
+    outline: 0;
+
+    > .sidebar-link.active {
+      background: transparent;
+      color: var(--qorg-ink);
+      font-weight: 400;
+      outline: 0;
     }
   }
 }
