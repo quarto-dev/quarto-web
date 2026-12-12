@@ -11,9 +11,9 @@
       if (v && seen.indexOf(v) === -1) seen.push(v);
     }
   }
-  seen.sort();
+  seen.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 %>
 <div class="gal-caps gal-browse-chips">
-<% for (const c of seen) { %><a href="browse.html#category=<%= c %>"><%= c %></a> <% } %>
+<% for (const c of seen) { %><a href="browse.html#category=<%- encodeURIComponent(c) %>"><%= c %></a> <% } %>
 </div>
 ```

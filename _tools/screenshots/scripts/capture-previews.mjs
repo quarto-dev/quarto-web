@@ -61,7 +61,7 @@ function parseArgs(argv) {
 
 function modeFor(card) {
   const cats = (card.categories || []).map((c) => String(c).toLowerCase());
-  if (cats.includes("revealjs") || cats.includes("presentation")) return "slides";
+  if (cats.includes("reveal.js") || cats.includes("presentation")) return "slides";
   return "scroll";
 }
 

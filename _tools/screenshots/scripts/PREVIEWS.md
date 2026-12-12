@@ -24,7 +24,7 @@ than `manifest.json`.
   `docs/gallery/thumbnails/featured/` (animated previews are a featured-only
   asset), beside the still PNG (`image:`), which stays the `<video>` poster.
 - Capture mode comes from the card's `categories`:
-  - **reveal.js** (`revealjs`/`presentation`) → step through a few slides with
+  - **reveal.js** (`Reveal.js`/`Presentation`) → step through a few slides with
     ArrowRight.
   - **everything else** → scroll the page top to bottom.
 - The blank page-load lead-in is measured and trimmed from the encode, so clips
