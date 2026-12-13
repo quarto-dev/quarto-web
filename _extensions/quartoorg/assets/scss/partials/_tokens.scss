@@ -51,3 +51,23 @@ body.quarto-dark {
     --cat-#{$name}: #{nth($values, 2)};
   }
 }
+
+// Scrollbars follow the colour mode. Quarto swaps stylesheets for dark mode
+// and never sets color-scheme, so the browser keeps light scrollbars. The root
+// cannot read the tokens on body, so it takes the palette values.
+:root {
+  color-scheme: light;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, #{$qorg-muted-light} 45%, transparent) transparent;
+}
+
+:root:has(body.quarto-dark) {
+  color-scheme: dark;
+  scrollbar-color: color-mix(in srgb, #{$qorg-muted-dark} 45%, transparent) transparent;
+}
+
+#quarto-sidebar,
+#quarto-margin-sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--qorg-muted) 45%, transparent) transparent;
+}
