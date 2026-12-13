@@ -1,6 +1,6 @@
 ## Navbar
 
-Options that define the top navigation bar for a {{< meta project-type >}} For example:
+Options that define the top navigation bar for a {{< meta project-type >}}. For example:
 
 ```{.yaml filename="_quarto.yml"}
 {{< meta project-type >}}:
@@ -133,7 +133,7 @@ The `index-fields` option provides sub-fields within the Algolia index to target
 
 ## Social
 
-Social metadata is provided as a subkey of `{{< meta project-type >}}` options. You can specify `true` to generate social metadata using a set of default option, or specify one or more Twitter or Open Graph specific options as enumerated below. For example:
+Social metadata is provided as a subkey of `{{< meta project-type >}}` options. You can specify `true` to generate social metadata using a set of default options, or specify one or more Twitter or Open Graph specific options as enumerated below. For example:
 
 ```{.yaml filename="_quarto.yml"}
 {{< meta project-type >}}:
@@ -175,7 +175,7 @@ You can add commenting to your {{< meta project-type >}} using either [Hypothesi
 
 ### Hypothesis
 
-Enable and configure Hypothesis commenting via `comments` key. For example:
+Enable and configure Hypothesis commenting via the `comments` key. For example:
 
 ```{.yaml filename="_quarto.yml"}
 website:
@@ -263,7 +263,7 @@ listing:
 
 ## About
 
-Layout a simple about page for an individual or organization. 
+Lay out a simple about page for an individual or organization. 
 Specify about page options under the `about` key in the document front matter:
 
 ```yaml
