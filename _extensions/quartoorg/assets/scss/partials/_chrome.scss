@@ -155,16 +155,26 @@ body:not(.quarto-home):not(.gallery) main.content section.level2:not(.card-title
   padding-bottom: 0;
 }
 
-// Table of contents as a floating panel. Quarto already keeps the margin
-// sidebar sticky.
-#quarto-margin-sidebar nav#TOC {
+// Table of contents and listing categories as one floating panel. Quarto
+// already keeps the margin sidebar sticky. Quarto puts the category title and
+// list straight in the margin sidebar, so the sidebar itself is the panel,
+// sized to its content.
+#quarto-margin-sidebar nav#TOC,
+#quarto-margin-sidebar:has(> .quarto-listing-category) {
   @include qorg-float-panel;
   padding: 0.8rem 0.6rem 0.7rem;
 
-  > h2 {
+  > h2,
+  > .quarto-listing-category-title {
     @include qorg-eyebrow;
     margin: 0 0 0.4rem 0.45rem;
   }
+}
+
+// The margin keeps the gap that Quarto's sidebar padding gives the TOC panel.
+#quarto-margin-sidebar:has(> .quarto-listing-category) {
+  align-self: start;
+  margin: 14px 4px 0 0;
 }
 
 // When page content scrolls under a side column, quarto.js swaps it for a
