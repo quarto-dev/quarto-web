@@ -139,13 +139,14 @@
 // Chip, after the opensource.posit.co .pill style: upper case semibold label
 // on a fill tinted with the context colour (--c, the brand by default), in
 // body ink. The transparent border turns into a visible edge in forced colours
-// modes, where the fill disappears. $size: sm (cards) or md.
-@mixin qorg-chip($size: md) {
+// modes, where the fill disappears. $size: sm (cards) or md. $interactive:
+// false drops the hover state for chips that are not links.
+@mixin qorg-chip($size: md, $interactive: true) {
   display: inline-flex;
   align-items: center;
   padding: if($size == sm, 0.1rem 0.5rem, 0.15rem 0.6rem);
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--qorg-radius-chip);
   background: color-mix(in srgb, var(--c, var(--qorg-brand)) 12%, var(--qorg-panel));
   color: var(--qorg-ink);
   font-size: if($size == sm, 0.7rem, 0.75rem);
@@ -155,8 +156,10 @@
   text-decoration: none;
   text-transform: uppercase;
 
-  &:hover {
-    background: color-mix(in srgb, var(--c, var(--qorg-brand)) 22%, var(--qorg-panel));
-    color: var(--qorg-ink);
+  @if $interactive {
+    &:hover {
+      background: color-mix(in srgb, var(--c, var(--qorg-brand)) 22%, var(--qorg-panel));
+      color: var(--qorg-ink);
+    }
   }
 }
