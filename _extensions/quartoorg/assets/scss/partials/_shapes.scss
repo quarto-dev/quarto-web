@@ -1,0 +1,165 @@
+// Shapes that the site chrome, the components and the gallery share.
+// Each mixin draws the shape from the tokens; the caller picks the element.
+
+// Section heading with a 5px rounded bar on its left, in the brand colour
+// unless the caller passes another one (the gallery uses its category colour).
+// The bar is a border, so forced colours modes keep it.
+@mixin qorg-bar-heading($bar-inset: 0.2rem, $bar: var(--qorg-brand)) {
+  position: relative;
+  padding-left: 0.95rem;
+  border-bottom: 0;
+
+  &::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: $bar-inset;
+    bottom: $bar-inset;
+    width: 0;
+    border-left: 5px solid $bar;
+    border-radius: 3px;
+  }
+}
+
+// Floating panel: line border and a translucent page surface with a blur
+// behind it. The parent keeps it in view (sticky).
+@mixin qorg-float-panel($radius: var(--qorg-radius-card)) {
+  border: 1px solid var(--qorg-line);
+  border-radius: $radius;
+  background: color-mix(in srgb, var(--qorg-bg) 92%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+// Card: line border, card radius, panel surface, and a 4px bar along the
+// top, in the brand colour by default. $bar: null draws no bar. The bar is a
+// border, so forced colours modes keep it, and it sits above positioned
+// children such as the gallery hover preview.
+@mixin qorg-card-shell($bar: var(--qorg-brand)) {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--qorg-line);
+  border-radius: var(--qorg-radius-card);
+  background: var(--qorg-panel);
+
+  @if $bar {
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+      width: 100%;
+      height: 0;
+      border-top: 4px solid $bar;
+    }
+  }
+}
+
+// Navigation row, shared by the sidebar, the table of contents and the
+// gallery category list: one size, one padding and one highlight. Rows rest
+// in muted text and turn to ink on hover, with no fill. The current row is
+// on a brand tint; its transparent outline turns into a visible frame in
+// forced colours modes, where the tint disappears. The focus ring replaces
+// that outline when the current row has keyboard focus.
+@mixin qorg-nav-row {
+  min-height: 24px;
+  padding: 0.2rem 0.5rem;
+  border-radius: 8px;
+  color: var(--qorg-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.1rem;
+
+  &:hover {
+    background: transparent;
+    color: var(--qorg-ink);
+  }
+
+  &.active {
+    background: color-mix(in srgb, var(--qorg-brand) 16%, transparent);
+    color: var(--qorg-ink);
+    font-weight: 600;
+    outline: 1px solid transparent;
+    outline-offset: -1px;
+  }
+
+  &.active:focus-visible {
+    outline: 2px solid var(--qorg-ring);
+    outline-offset: 2px;
+  }
+}
+
+// Eyebrow label, after the posit.co .eyebrow style, with tighter tracking so
+// long breadcrumbs do not wrap.
+@mixin qorg-eyebrow($size: 0.72rem) {
+  color: var(--qorg-muted);
+  font-family: "Source Code Pro", var(--bs-font-monospace);
+  font-size: $size;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+// Glyph in a square box tinted with the brand colour.
+@mixin qorg-glyph-box($size: 2.3rem) {
+  display: inline-grid;
+  place-items: center;
+  width: $size;
+  height: $size;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--qorg-brand) 16%, var(--qorg-panel));
+  color: var(--qorg-link);
+  font-size: 1.25rem;
+}
+
+// Tile: a control whose border is its only edge, so the border uses the
+// strong line (3:1). Hover shows the brand colour.
+@mixin qorg-tile {
+  border: 1px solid var(--qorg-line-strong);
+  border-radius: var(--qorg-radius-card);
+  background: var(--qorg-panel);
+  color: var(--qorg-ink);
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--qorg-brand);
+    color: var(--qorg-ink);
+  }
+}
+
+// Current or selected tile: a second pixel of border as an inset shadow, so
+// the tile keeps its size, and a bold label.
+@mixin qorg-tile-current {
+  border-color: var(--qorg-brand);
+  box-shadow: inset 0 0 0 1px var(--qorg-brand);
+  font-weight: 700;
+}
+
+// Chip, after the opensource.posit.co .pill style: upper case semibold label
+// on a fill tinted with the context colour (--c, the brand by default), in
+// body ink. The transparent border turns into a visible edge in forced colours
+// modes, where the fill disappears. $size: sm (cards) or md. $interactive:
+// false drops the hover state for chips that are not links.
+@mixin qorg-chip($size: md, $interactive: true) {
+  display: inline-flex;
+  align-items: center;
+  padding: if($size == sm, 0.1rem 0.5rem, 0.15rem 0.6rem);
+  border: 1px solid transparent;
+  border-radius: var(--qorg-radius-chip);
+  background: color-mix(in srgb, var(--c, var(--qorg-brand)) 12%, var(--qorg-panel));
+  color: var(--qorg-ink);
+  font-size: if($size == sm, 0.7rem, 0.75rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-decoration: none;
+  text-transform: uppercase;
+
+  @if $interactive {
+    &:hover {
+      background: color-mix(in srgb, var(--c, var(--qorg-brand)) 22%, var(--qorg-panel));
+      color: var(--qorg-ink);
+    }
+  }
+}

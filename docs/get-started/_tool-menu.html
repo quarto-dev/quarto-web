@@ -1,6 +1,10 @@
 <script type="text/javascript">
-    // get file name
-    const toolPage = window.location.pathname.split("/").slice(-1)[0] || window.localStorage.getItem("tutorialToolGetStarted") || "jupyter.html";
+  {
+    // get file name; index.html is a section page, not a tool page
+    const isToolPage = (name) => Boolean(name) && name !== "index.html";
+    const file = window.location.pathname.split("/").slice(-1)[0];
+    const stored = window.localStorage.getItem("tutorialToolGetStarted");
+    const toolPage = isToolPage(file) ? file : isToolPage(stored) ? stored : "jupyter.html";
     // save in local storage
     window.localStorage.setItem("tutorialToolGetStarted", toolPage);
   
@@ -9,4 +13,5 @@
             node.href = node.href + toolPage;
         }
     }
+  }
   </script>
