@@ -18,7 +18,7 @@ Note that technically, <prerelease.quarto.org> is also a deploy preview on Netli
 
 - `preview.yml` - The workflow that creates a deploy preview for pull requests. It uses the same action `nwtgck/actions-netlify` to deploy to a non-production website on Netlify. The URL is `deploy-preview-<PR number>.quarto.org`.
   - PR previews are configured for any PR to `main` or`prerelease` branches.
-  - They are automically created and updated when the PR is created and updated by a user with Contributor role. 
+  - They are automatically created and updated when the PR is created and updated by a user with Contributor role. 
   - For external PR, the preview can be triggered by adding a comment `/deploy-preview` on the PR.
   - Any rendering to prerelease also uses a specific profile at render time, set in action using `QUARTO_PROFILE` environment variable.
   - Deploy previews use the `pr-preview` profile (`_quarto-pr-preview.yml`) which sets `draft-mode: visible` so that draft blog posts and pages are rendered and visible in PR previews. This is needed because `quarto render` (used in CI) hides drafts by default, unlike `quarto preview` (used locally) which always shows them.
