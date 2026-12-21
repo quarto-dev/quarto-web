@@ -1,8 +1,8 @@
-Results for [prerelease.quarto.org](https://prerelease.quarto.org) at commit [`4cb9f4491`](https://github.com/quarto-dev/quarto-web/tree/4cb9f4491e81115d197310962fdc0be10118ae43), scanned December 14, 2026.
+Results for [prerelease.quarto.org](https://prerelease.quarto.org) at commit [`2d423dcdd`](https://github.com/quarto-dev/quarto-web/tree/2d423dcdde9ab5e122e74dab9d60d54caf484c76), scanned December 21, 2026.
 
 # axe site audit
 
-379 pages · 1436/1436 cells ok · axe-core 4.10.3 · Quarto 1.12.3 · generated 2026-12-14T06:26:33.703Z
+379 pages · 1436/1436 cells ok · axe-core 4.10.3 · Quarto 1.12.3 · generated 2026-12-21T06:30:28.799Z
 
 > **Partial scan** (`--exclude docs/get-started/*/index.html,docs/manuscripts/authoring/index.html`) — counts describe this subset, not the whole site. A one-page rescan proves an instance is gone, not that the finding is fixed on other pages.
 
@@ -183,8 +183,8 @@ Reference: <https://dequeuniversity.com/rules/axe/4.10/empty-table-header?applic
 | `color-contrast-78b899` | WCAG 2.0 AA | serious | 2 | 21 | upstream: quarto-dev/quarto-cli#14959. revealjs line highlighting fades the other lines to opacity 0.4. No opacity value meets 4.5:1 and still shows the highlight. |
 | `color-contrast-0e3605` | WCAG 2.0 AA | serious | 1 | 15 | third-party: dygraphs, rstudio/dygraphs#241. dygraph.js 1.1.1 sets the axis-label color in an inline style, so CSS cannot change it. Clears when the R dygraphs package bundles dygraph.js 2.0 or later. Scoped to this page because the same signature on penguins-preview.html is a Quarto defect. |
 | `color-contrast-342bf5` | WCAG 2.0 AA | serious | 2 | 5 | upstream: quarto-dev/quarto-cli#14959. revealjs line highlighting fades the other lines to opacity 0.4. No opacity value meets 4.5:1 and still shows the highlight. |
-| `color-contrast-9cb880` | WCAG 2.0 AA | serious | 2 | 2 | third-party: leaflet, no upstream issue. The link color of the leaflet attribution control does not change in the Quarto dark theme, because leaflet.css has no dark theme. |
 | `color-contrast-a80056` | WCAG 2.0 AA | serious | 2 | 2 | third-party: leaflet, no upstream issue. The text color of the leaflet attribution control does not change in the Quarto dark theme, because leaflet.css has no dark theme. |
+| `color-contrast-9cb880` | WCAG 2.0 AA | serious | 2 | 2 | third-party: leaflet, no upstream issue. The link color of the leaflet attribution control does not change in the Quarto dark theme, because leaflet.css has no dark theme. |
 | `color-contrast-eb795e` | WCAG 2.0 AA | serious | 1 | 2 | upstream: quarto-dev/quarto-cli#14959. revealjs line highlighting fades the other lines to opacity 0.4. No opacity value meets 4.5:1 and still shows the highlight. |
 | `color-contrast-625978` | WCAG 2.0 AA | serious | 1 | 1 | upstream: quarto-dev/quarto-cli#14962. The default revealjs $link-color #2a76dd is 4.44:1 on #fff, which fails for small text such as the footer link. Flagged only at 320x568; at wider viewports reveal.js scales the slide and axe marks the contrast incomplete. Scoped to the demo deck. |
 | `color-contrast-650337` | WCAG 2.0 AA | serious | 1 | 1 | upstream: quarto-dev/quarto-cli#14963. Below 30em, the selected revealjs tab has a #bbbbbb fill, so its #2a76dd text is 2.31:1. Scoped to the tabset example. |
@@ -235,7 +235,7 @@ Reference: <https://dequeuniversity.com/rules/axe/4.10/empty-table-header?applic
 - `docs/prerelease/1.4/script-r.html` → `../../computations/render-scripts.html`
 - `docs/prerelease/1.4/script.html` → `../../computations/render-scripts.html`
 - `docs/prerelease/1.4/typst.html` → `../../output-formats/typst.html`
-- `docs/prerelease/1.5/lipsum.html` → `../../authoring/placeholder.html`
+- `docs/prerelease/1.5/lipsum.html` → `../../authoring/lipsum.html`
 - `docs/prerelease/1.5/lua-table-processing.html` → `../../authoring/tables.html`
 - `docs/prerelease/1.5/pre-render.html` → `../../projects/scripts.html`
 - `docs/prerelease/1.5/website-drafts.html` → `../../websites/website-drafts.html`
