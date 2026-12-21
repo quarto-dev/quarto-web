@@ -1,8 +1,8 @@
-Results for [quarto.org](https://quarto.org) at commit [`b87b5eeec`](https://github.com/quarto-dev/quarto-web/tree/b87b5eeecbb18a859d0248f922b43609344556e2), scanned December 14, 2026.
+Results for [quarto.org](https://quarto.org) at commit [`3fdf44a4c`](https://github.com/quarto-dev/quarto-web/tree/3fdf44a4caa5282e2f71465b7872604ac38b2084), scanned December 21, 2026.
 
 # axe site audit
 
-377 pages · 1430/1430 cells ok · axe-core 4.10.3 · Quarto 1.12.3 · generated 2026-12-14T06:32:45.214Z
+377 pages · 1430/1430 cells ok · axe-core 4.10.3 · Quarto 1.12.3 · generated 2026-12-21T06:22:57.499Z
 
 > **Partial scan** (`--exclude docs/get-started/*/index.html,docs/manuscripts/authoring/index.html`) — counts describe this subset, not the whole site. A one-page rescan proves an instance is gone, not that the finding is fixed on other pages.
 
@@ -160,7 +160,7 @@ Reference: <https://dequeuniversity.com/rules/axe/4.10/empty-table-header?applic
 - `docs/prerelease/1.4/script-r.html` → `../../computations/render-scripts.html`
 - `docs/prerelease/1.4/script.html` → `../../computations/render-scripts.html`
 - `docs/prerelease/1.4/typst.html` → `../../output-formats/typst.html`
-- `docs/prerelease/1.5/lipsum.html` → `../../authoring/placeholder.html`
+- `docs/prerelease/1.5/lipsum.html` → `../../authoring/lipsum.html`
 - `docs/prerelease/1.5/lua-table-processing.html` → `../../authoring/tables.html`
 - `docs/prerelease/1.5/pre-render.html` → `../../projects/scripts.html`
 - `docs/prerelease/1.5/website-drafts.html` → `../../websites/website-drafts.html`
