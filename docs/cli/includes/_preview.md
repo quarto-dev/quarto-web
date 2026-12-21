@@ -42,7 +42,7 @@ If the port is not available then a random port between 3000 and 8000 will be se
   <tr>
    <td style="text-align:left;"> <code>--host</code> </td>
    <td style="text-align:left;"> <code>[host:string]</code> </td>
-   <td style="text-align:left;"> Hostname to bind to (defaults to 127.0.0.1) </td>
+   <td style="text-align:left;"> Hostname to bind to (defaults to 127.0.0.1). A preview bound beyond localhost is unauthenticated: anyone who can reach it can view its pages, trigger renders and stop it. </td>
   </tr>
   <tr>
    <td style="text-align:left;"> <code>--render</code> </td>
