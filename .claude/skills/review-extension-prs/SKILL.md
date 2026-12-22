@@ -33,7 +33,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/list-listing-prs.sh"
 
 If the user named a PR, target it and skip this. If no PRs qualify, say so and stop.
 
-For a PR labelled `waiting-on-author`, first look for a reply or a push since our last request. If there is none, report that instead of repeating the review. "Open PR labels" in `.claude/rules/quarto-web-workflow.md` defines the labels.
+Check the labels of a named PR too, with `gh pr view <PR_NUMBER> --repo quarto-dev/quarto-web --json labels`. For a PR labelled `waiting-on-author`, first look for a reply or a push since our last request. If there is none, report that instead of repeating the review. "Open PR labels" in `.claude/rules/quarto-web-workflow.md` defines the labels.
 
 ### 2. Extract new entries
 

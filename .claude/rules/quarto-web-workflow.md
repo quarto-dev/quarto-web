@@ -22,11 +22,11 @@ Release-time `prerelease` → `main` merge: use the `/release-merge` skill.
 
 ## Open PR labels
 
-A label on an open PR says why it is still open. No label means the next step is ours.
+These three labels say why a PR is still open. Without any of them, the next step is ours, whatever other labels it has.
 
 | Label | Add it when | What to do on triage |
 |---|---|---|
-| `waiting-on-cli` | The PR documents a quarto-cli PR that is not merged. Name that PR in a comment if the description does not | Check the quarto-cli PR. Merged: remove the label and finish the docs PR. Closed: propose closing the docs PR. Open: say whether it is waiting for our review |
+| `waiting-on-cli` | The PR documents a quarto-cli PR that is not merged. Name that PR in a comment if the description does not | Check the quarto-cli PR. Merged: remove the label, then finish the docs PR if neither of the other two labels remains. Closed: propose closing the docs PR. Open: say whether it is waiting for our review |
 | `waiting-on-author` | We asked the author for a change or an answer | Look for a reply or a push since we asked. If there is one, remove the label and review. If not, propose a reminder, or finishing it ourselves |
 | `needs-discussion` | Nobody can move until the team decides. Can be combined with `waiting-on-cli` | List it for the team meeting with the question to answer. Remove the label once it is decided |
 
