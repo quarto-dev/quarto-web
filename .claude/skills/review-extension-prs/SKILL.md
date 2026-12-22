@@ -33,6 +33,8 @@ bash "${CLAUDE_SKILL_DIR}/scripts/list-listing-prs.sh"
 
 If the user named a PR, target it and skip this. If no PRs qualify, say so and stop.
 
+Check the labels of a named PR too, with `gh pr view <PR_NUMBER> --repo quarto-dev/quarto-web --json labels`. For a PR labelled `waiting-on-author`, first look for a reply or a push since our last request. If there is none, report that instead of repeating the review. "Open PR labels" in `.claude/rules/quarto-web-workflow.md` defines the labels.
+
 ### 2. Extract new entries
 
 ```bash
@@ -187,6 +189,7 @@ For `INVESTIGATE (out of scope)`, limit the closing draft to the listing scope a
 - Never promise a merge; the fix is a precondition for further review.
 - Public text never mentions the submitter's account age, repo counts or other repos, their website or branding, or whether AI was used, and never uses words like "spam" or "bot" or guesses at intent. Keep those observations in the internal report. State Check 10 findings about the extension's code or rendered output as observable facts. For an out-of-scope finding, name the relevant listing rule.
 - APPROVE-with-a-nit: say the PR looks good and mark the nit optional.
+- With a draft that requests changes, give the label command to run once it is posted: `gh pr edit <N> --repo quarto-dev/quarto-web --add-label waiting-on-author`.
 
 **Upstream thread comment** — when step 5 found a venue. One draft per thread, each labelled with its target.
 
