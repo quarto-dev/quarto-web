@@ -8,6 +8,8 @@ on:
 
 name: Deploy Preview
 
+permissions: {} # each job opts in below
+
 concurrency:
   # Use github.event.pull_request.number on pull requests, so it's unique per pull request
   # Use github.event.issue.number on issue comments, so it's unique per comment
@@ -20,25 +22,31 @@ jobs:
     # Be helpful with reviewer and remind them to trigger a deploy preview if the PR is from a fork.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == true }}
     runs-on: ubuntu-latest
+    permissions: {} # only writes an annotation
     steps:
       - name: Error with message for manual deploy
         run: |
           echo "::error title=Manual action required for preview::PR from fork can't be deployed as preview to Netlify automatically. Use '/deploy-preview' command in comments to trigger the preview manually."
         shell: bash
 
-  role-of-commenter:
-    if: github.event.issue.pull_request
+  check-site-format:
+    # Runs on pull requests, forks included: a page with `format: html`
+    # renders without the site theme and gives no error.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Check if commenter is a member, owner or collaborator
-        id: commenter-check
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          commenter_role=$(gh api repos/$GITHUB_REPOSITORY/collaborators/${{ github.event.comment.user.login }}/permission --jq '.permission')
-          echo "commenter_role=$commenter_role" >> "$GITHUB_OUTPUT"
-          echo "author_association=${{ github.event.comment.author_association }}" >> "$GITHUB_OUTPUT"
-        shell: bash
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Quarto
+        uses: quarto-dev/quarto-actions/setup@v2
+      - name: Test the page format check
+        run: quarto run _tools/check-site-format.test.ts
+      - name: Check page formats
+        run: quarto run _tools/check-site-format.ts
 
   build-deploy-preview:
     # Deploy a preview only if 
@@ -63,11 +71,16 @@ jobs:
       ) 
       
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write # for the Netlify deploy status
+      pull-requests: write # so it can post the preview comment
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/pull/${{ github.event.pull_request.number || github.event.issue.number }}/merge
+          persist-credentials: false # nothing here pushes
 
       # On issue_comment events (e.g. /deploy-preview), github.event.pull_request
       # is not populated so tj-actions/changed-files can't determine the base commit
@@ -77,9 +90,9 @@ jobs:
         id: pr-info
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number }}
         run: |
-          pr_number=${{ github.event.issue.number }}
-          base_sha=$(gh -R $GITHUB_REPOSITORY pr view $pr_number --json baseRefOid --jq '.baseRefOid')
+          base_sha=$(gh -R "$GITHUB_REPOSITORY" pr view "$PR_NUMBER" --json baseRefOid --jq '.baseRefOid')
           echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
         shell: bash
 
@@ -99,13 +112,16 @@ jobs:
         id: prerelease-docs-check
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          ISSUE_PR_URL: ${{ github.event.issue.pull_request.url }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
-          if [ "${{ github.event.pull_request.base.ref }}" == "prerelease" ]; then
+          if [ "$PR_BASE_REF" == "prerelease" ]; then
             echo "is_prerelease_docs=true" >> "$GITHUB_OUTPUT"
-          elif [ -n "${{ github.event.issue.pull_request.url }}" ]; then
-            # This will trigger when not pull request event, so a PR comment event. 
+          elif [ -n "$ISSUE_PR_URL" ]; then
+            # This will trigger when not pull request event, so a PR comment event.
             # we need to get the base info from PR number the comment is made in
-            base_ref=$(gh -R $GITHUB_REPOSITORY pr view ${{ github.event.issue.number }} --json baseRefName --jq '.baseRefName')
+            base_ref=$(gh -R "$GITHUB_REPOSITORY" pr view "$ISSUE_NUMBER" --json baseRefName --jq '.baseRefName')
             if [ "$base_ref" == "prerelease" ]; then
               echo "is_prerelease_docs=true" >> "$GITHUB_OUTPUT"
             else
@@ -123,7 +139,7 @@ jobs:
 
       - name: Deploy Preview to Netlify as preview
         id: netlify-deploy
-        uses: nwtgck/actions-netlify@v3
+        uses: nwtgck/actions-netlify@d22a32a27c918fe470bbc562e984f80ec48c2668 # v4.0.0
         env:
           NETLIFY_SITE_ID: 2a3da659-672b-4e5b-8785-e10ebf79a962
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
@@ -143,7 +159,7 @@ jobs:
 
       - name: Get changed files
         id: changed-files
-        uses: tj-actions/changed-files@22103cc46bda19c2b464ffe86db46df6922fd323 # v47.0.5
+        uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
         with:
           base_sha: ${{ github.event.pull_request.base.sha || steps.pr-info.outputs.base_sha }}
           files: |
@@ -151,21 +167,24 @@ jobs:
             license.qmd
             docs/**/[^_]*.qmd
             docs/**/[^_]*.md
-            docs/extensions/listings/*.yml
+            docs/**/*.yml
             docs/reference/**/*.json
             docs/cli/*.json
             docs/**/images/*.png
           files_ignore: |
             **/CLAUDE.md
+            docs/**/_*/**
+            docs/_*/**
           json: true
           escape_json: false
       
       - name: Map changed images to doc pages
         id: image-pages
+        env:
+          CHANGED: ${{ steps.changed-files.outputs.all_changed_files }}
         run: |
           # Build JSON mapping from image output paths to doc pages using manifest
           MANIFEST="_tools/screenshots/manifest.json"
-          CHANGED='${{ steps.changed-files.outputs.all_changed_files }}'
           if [ -f "$MANIFEST" ]; then
             # Extract {output: doc.file} pairs, match against changed files
             IMAGE_PAGES=$(echo "$CHANGED" | jq -r --slurpfile manifest "$MANIFEST" '
@@ -182,29 +201,19 @@ jobs:
           fi
         shell: bash
 
-      - name: Detect draft pages
-        id: detect-drafts
-        uses: ./.github/workflows/actions/detect-drafts
-        with:
-          changed-files: ${{ steps.changed-files.outputs.all_changed_files }}
-
       - name: Create custom PR comment
         if: github.event.pull_request || github.event.issue.pull_request
-        uses: actions/github-script@v8
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           DEPLOY_URL: ${{ steps.netlify-deploy.outputs.deploy-url }}
           CHANGED_FILES: ${{ steps.changed-files.outputs.all_changed_files }}
           IMAGE_PAGES: ${{ steps.image-pages.outputs.pages }}
-          DRAFT_FILES: ${{ steps.detect-drafts.outputs.files }}
-          HAS_DRAFTS: ${{ steps.detect-drafts.outputs.found }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const prNumber = context.payload.pull_request?.number || context.payload.issue.number;
             const deployUrl = process.env.DEPLOY_URL;
             const changedFiles = JSON.parse(process.env.CHANGED_FILES || '[]');
-            const draftFilesList = (process.env.DRAFT_FILES || '').trim().split('\n').filter(Boolean);
-            const draftSet = new Set(draftFilesList);
 
             let commentBody = `## 📝 Preview Deployment\n\n`;
             commentBody += `🔍 Full site preview: [${deployUrl}](${deployUrl})\n\n`;
@@ -212,11 +221,27 @@ jobs:
             if (changedFiles.length > 0) {
               // Explicit mapping for files that don't follow standard naming conventions
               const specialFileMapping = {
+                // Extensions listings → extensions index
                 'docs/extensions/listings/shortcodes-and-filters.yml': 'docs/extensions/index.html',
                 'docs/extensions/listings/journal-articles.yml': 'docs/extensions/index.html',
                 'docs/extensions/listings/custom-formats.yml': 'docs/extensions/index.html',
                 'docs/extensions/listings/revealjs-formats.yml': 'docs/extensions/index.html',
                 'docs/extensions/listings/revealjs.yml': 'docs/extensions/index.html',
+                'docs/extensions/listings/engines.yml': 'docs/extensions/listing-engines.html',
+                // Gallery data files → gallery index
+                'docs/gallery/carousel.yml': 'docs/gallery/index.html',
+                'docs/gallery/gallery.yml': 'docs/gallery/index.html',
+                // Guide listing → guide index
+                'docs/guide/guide.yml': 'docs/guide/index.html',
+                // Download data → download index
+                'docs/download/_download-older.yml': 'docs/download/index.html',
+                // Reference data files → reference section indexes
+                'docs/reference/reference.yml': 'docs/reference/index.html',
+                'docs/reference/cells/reference.yml': 'docs/reference/cells/index.html',
+                'docs/reference/formats/reference.yml': 'docs/reference/formats/index.html',
+                'docs/reference/metadata/reference.yml': 'docs/reference/metadata/index.html',
+                'docs/reference/projects/reference.yml': 'docs/reference/projects/index.html',
+                // CLI data → reference index
                 'docs/cli/cli-info.json': 'docs/reference/index.html',
               };
 
@@ -261,16 +286,14 @@ jobs:
                 commentBody += `### 🔄 Modified Documents\n\n`;
                 for (const [page, files] of pageToFiles) {
                   const fileUrl = `${deployUrl}/${page}`;
-                  const isDraft = files.some(f => draftSet.has(f));
-                  const draftTag = isDraft ? ' — ⚠️ `draft`' : '';
                   if (files.length === 1) {
-                    commentBody += `- [${page}](${fileUrl})${draftTag}\n`;
+                    commentBody += `- [${page}](${fileUrl})\n`;
                   } else {
                     // Multiple source files map to one page - show page with file summary
                     const basenames = files.map(f => f.split('/').pop());
                     const shown = basenames.slice(0, 3).join(', ');
                     const rest = basenames.length > 3 ? `, +${basenames.length - 3} more` : '';
-                    commentBody += `- [${page}](${fileUrl}) (${shown}${rest})${draftTag}\n`;
+                    commentBody += `- [${page}](${fileUrl}) (${shown}${rest})\n`;
                   }
                 }
               }
@@ -287,13 +310,6 @@ jobs:
                   commentBody += `- [${page}](${fileUrl})\n`;
                 }
               }
-            }
-
-            // Add draft warning callout (no file list — already tagged inline above)
-            const hasDrafts = process.env.HAS_DRAFTS === 'true';
-            if (hasDrafts) {
-              commentBody += `\n> [!WARNING]\n`;
-              commentBody += `> This PR contains pages with \`draft: true\`. Remove the draft status before merging if the content is ready to publish.\n`;
             }
 
             await github.rest.issues.createComment({

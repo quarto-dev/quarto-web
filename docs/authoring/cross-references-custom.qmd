@@ -34,7 +34,7 @@ You can then use this new type with the [Cross-Reference Div Syntax](cross-refer
 ``` {.markdown shortcodes="false"}
 ::: {#vid-cern}
 
-{{< video https://www.youtube.com/embed/wo9vZccmqwc >}}
+{{< video https://www.youtube.com/embed/wo9vZccmqwc title="CERN: The Journey of Discovery" >}}
 
 "CERN: The Journey of Discovery"
 
@@ -46,7 +46,7 @@ In @vid-cern...
 Which renders as:
 
 ::: {#vid-cern}
-{{< video https://www.youtube.com/embed/wo9vZccmqwc >}}
+{{< video https://www.youtube.com/embed/wo9vZccmqwc title="CERN: The Journey of Discovery" >}}
 
 "CERN: The Journey of Discovery"
 :::
@@ -57,12 +57,43 @@ There are some additional options that give you more control over the appearance
 
 - `caption-prefix`, the text used to construct the caption title shown under the float ("Figure 1: ..."). If unspecified, Quarto will use the value of `reference-prefix`.
 
-- `caption-location`, the position of the the caption. Options are: `top`, `bottom` (default) or `margin`.
+- `caption-location`, the position of the caption. Options are: `top`, `bottom` (default) or `margin`.
 
 - `space-before-numbering`, whether there is a space between the prefix and number. Set to `false` to omit the space (e.g. "Figure1").
 
 
 You can find a complete listing of the options available for the `custom` key on the [Cross-Reference Options](/docs/reference/metadata/crossref.qmd#custom) reference page.
+
+## Localisation
+
+Custom cross-reference kinds inherit the same localisation pattern as built-in floats.
+A custom kind with `key: vid` is localised by setting `crossref-vid-title` and `crossref-vid-prefix` under `language:`:
+
+``` yaml
+---
+lang: es
+language:
+  crossref-vid-title: "Vídeo"
+  crossref-vid-prefix: "Vídeo"
+crossref:
+  custom:
+    - kind: float
+      reference-prefix: Video
+      key: vid
+---
+```
+
+The per-language subkeys form also works, which is useful when a single project is rendered in more than one language:
+
+``` yaml
+language:
+  es:
+    crossref-vid-prefix: "Vídeo"
+  fr:
+    crossref-vid-prefix: "Vidéo"
+```
+
+See [Cross-Reference Titles and Prefixes](language.qmd#cross-reference-titles-and-prefixes) for the full pattern.
 
 ## PDF Output
 
@@ -80,7 +111,7 @@ crossref:
 
 You can add a listing of your custom cross-references to your document by including a raw LaTeX `\listof` command. The name of the command is `listof` followed by the value of `latex-env`, followed by an `s`. For example, for the custom video type above, where the `latex-env` was `video`, the command is `\listofvideos{}`:
 
-``` yaml
+``` markdown
 ---
 format: pdf
 crossref:

@@ -1,6 +1,5 @@
 ---
 title: "Figures"
-format: html
 aliases: 
   - figures-and-layout.html
   - figure-layout.html
@@ -18,9 +17,21 @@ In Pandoc markdown, a figure is created whenever a captioned image appears by-it
 
 This results in the following treatment for various output types:
 
-| HTML                                                                              | PDF                                                                  | Word                                                                  |
-|---------------------------|-----------------------|-----------------------|
-| ![](images/html-figure.png){fig-alt="A line drawing of an elephant." width="340"} | ![](images/pdf-figure.png){fig-alt="A line drawing of an elephant."} | ![](images/word-figure.png){fig-alt="A line drawing of an elephant."} |
+::: {.list-table header-rows=1 tbl-colwidths="[33,33,33]"}
+- - HTML
+  - PDF
+  - Word
+
+- - ::: light-content
+    ![](images/html-figure.png){fig-alt="A line drawing of an elephant." width="340"}
+    :::
+
+    ::: dark-content
+    ![](images/html-figure-dark.png){fig-alt="A line drawing of an elephant." width="340"}
+    :::
+  - ![](images/pdf-figure.png){fig-alt="A line drawing of an elephant."}
+  - ![](images/word-figure.png){fig-alt="A line drawing of an elephant."}
+:::
 
 Note that for LaTeX / PDF output figures are automatically numbered (you can arrange for figures to be numbered in other formats using [Cross References](cross-references.qmd)).
 
@@ -95,13 +106,27 @@ as detailed in [the Pandoc documentation](https://pandoc.org/MANUAL.html#extensi
 
 ### Multiformat Figures
 
-You can write markdown that provides a distinct image file format depending on the target output format. To do this simply leave-off the extension, for example:
+You can write markdown that provides a distinct image file format depending on the target output format. To do this simply leave off the extension, for example:
 
 ``` markdown
 ![](elephant)
 ```
 
-By default this will look for `elephant.png`, however if you are rendering to PDF it will look for `elephant.pdf`. You can customize this behavior using the `default-image-extension` option. For example:
+Quarto will look for a file matching the extension associated with the target output format. The default extension per format is:
+
+| Format | Default extension |
+|--------|-------------------|
+| `html`, `epub`, `docx`, `pptx`, and most others | `.png` |
+| `pdf` (via LaTeX / Beamer) | `.pdf` |
+| `typst` | `.svg` |
+
+So for `![](elephant)`:
+
+- Rendering to `html` looks for `elephant.png`
+- Rendering to `pdf` (LaTeX) looks for `elephant.pdf`
+- Rendering to `typst` looks for `elephant.svg`
+
+You can override the default per format using the `default-image-extension` option:
 
 ``` yaml
 format:
@@ -109,15 +134,31 @@ format:
     default-image-extension: svg
   pdf:
     default-image-extension: tex
+  typst:
+    default-image-extension: png
+```
+
+If you have images with no extension at all (e.g. remote URLs like badge URLs), set `default-image-extension` to an empty string to prevent Quarto from appending one:
+
+``` yaml
+format:
+  html:
+    default-image-extension: ""
 ```
 
 ### Lightbox Figures
 
 In HTML output formats you can add  lightbox styling and behavior to images to allow a reader to click to see a larger version of the image. For example, the following image has lightbox treatment (click on the image to see lightbox in action):
 
+::: light-content
 ![An elephant](elephant.png){.lightbox width=50%}
+:::
 
-Lightbox treatment can be added by adding the class `.lightbox` to an image: 
+::: dark-content
+![An elephant](elephant-dark.png){.lightbox width=50%}
+:::
+
+Lightbox treatment can be added by adding the class `.lightbox` to an image:
 
 ```markdown
 ![An elephant](elephant.png){.lightbox}
@@ -181,7 +222,13 @@ Famous Elephants
 
 Again, the last paragraph provides the main caption, and the individual figures carry the sub-captions. Here is what this looks like when rendered as HTML:
 
+::: light-content
 ![](images/elephant-subfigures.png){fig-alt="An artistic rendition of Surus, Hannibal's last war elephant, is on the left. Underneath this picture is the caption '(a) Surus.' On the right is a line drawing of Hanno, a famous elephant. Underneath this picture is the caption '(b) Hanno.' The words 'Figure 1: Famous elephants' are centered beneath both pictures."}
+:::
+
+::: dark-content
+![](images/elephant-subfigures-dark.png){fig-alt="An artistic rendition of Surus, Hannibal's last war elephant, is on the left. Underneath this picture is the caption '(a) Surus.' On the right is a line drawing of Hanno, a famous elephant. Underneath this picture is the caption '(b) Hanno.' The words 'Figure 1: Famous elephants' are centered beneath both pictures."}
+:::
 
 Note that the empty lines between the figures (and between the last figure and the caption) are required (it's what indicates that these images belong to their own paragraphs rather than being multiple images within the same paragraph).
 
@@ -201,7 +248,13 @@ To layout two figures with their own standalone captions (and no main caption), 
 :::
 ```
 
+::: light-content
 ![](images/elephant-figures-no-subcaption.png){fig-alt="An artistic rendition of Surus, Hannibal's last war elephant, is on the left. Underneath this picture is the caption 'Surus.' On the right is a line drawing of Hanno, a famous elephant. Underneath this picture is the caption 'Hanno.'"}
+:::
+
+::: dark-content
+![](images/elephant-figures-no-subcaption-dark.png){fig-alt="An artistic rendition of Surus, Hannibal's last war elephant, is on the left. Underneath this picture is the caption 'Surus.' On the right is a line drawing of Hanno, a famous elephant. Underneath this picture is the caption 'Hanno.'"}
+:::
 
 You can also eliminate the captions entirely:
 
@@ -229,7 +282,13 @@ If you have more than 2 images, you might want to lay them out across multiple r
 :::
 ```
 
+::: light-content
 ![](images/elephant-rows.png){fig-alt="A 2x2 grid of pictures of elephants. There are labels underneath each of the pictures. Clockwise from the upper left, the labels say: Surus, Hanno, Lin Wang, and Abdul Abbas."}
+:::
+
+::: dark-content
+![](images/elephant-rows-dark.png){fig-alt="A 2x2 grid of pictures of elephants. There are labels underneath each of the pictures. Clockwise from the upper left, the labels say: Surus, Hanno, Lin Wang, and Abdul Abbas."}
+:::
 
 More complex figure arrangements (e.g. rows with varying column layouts) are possible. See the [Custom Layouts](#complex-layouts) section below for more details.
 
@@ -324,7 +383,7 @@ You can specify `fig-scap` as an executable code block option or as an attribute
 
 ### PGF/Ti*k*Z Graphics
 
-If you are creating LaTeX output, Quarto will automatically emit the correct LaTeX for markdown images that reference `.tex` files containg [PGF/Ti*k*Z](https://en.wikipedia.org/wiki/PGF/TikZ) vector graphics. For example, the following markdown images:
+If you are creating LaTeX output, Quarto will automatically emit the correct LaTeX for markdown images that reference `.tex` files containing [PGF/Ti*k*Z](https://en.wikipedia.org/wiki/PGF/TikZ) vector graphics. For example, the following markdown images:
 
 ``` markdown
 ![](image1.tex)
@@ -380,9 +439,15 @@ For example, this defines a layout with two equally sized figures in the first r
 :::
 ```
 
-![](images/layout-attrib.png){fig-alt="Three elephant pictures arranged such that two pictures are side-by-side in the first row, and the third picture is underneath both of these. The picture on the left in the first row is captioned 'Surus' and the picture on the right is captioned 'Hanno'. The picture underneath these two is captioned 'Lin Wang' and is as as wide and tall as the other two put together."}
+::: light-content
+![](images/layout-attrib.png){fig-alt="Three elephant pictures arranged such that two pictures are side-by-side in the first row, and the third picture is underneath both of these. The picture on the left in the first row is captioned 'Surus' and the picture on the right is captioned 'Hanno'. The picture underneath these two is captioned 'Lin Wang' and is as wide and tall as the other two put together."}
+:::
 
-The `layout` attribute is a 2-dimensional array where the first dimension defines rows and the second columns. In this case `"layout="[[1,1], [1]]"` translates to: create two rows, the first of which has two columns of equal size and the second of which has a single column.
+::: dark-content
+![](images/layout-attrib-dark.png){fig-alt="Three elephant pictures arranged such that two pictures are side-by-side in the first row, and the third picture is underneath both of these. The picture on the left in the first row is captioned 'Surus' and the picture on the right is captioned 'Hanno'. The picture underneath these two is captioned 'Lin Wang' and is as wide and tall as the other two put together."}
+:::
+
+The `layout` attribute is a 2-dimensional array where the first dimension defines rows and the second columns. In this case `layout="[[1,1], [1]]"` translates to: create two rows, the first of which has two columns of equal size and the second of which has a single column.
 
 Note that the numbers in a row are arbitrary and don't need to add up to a particular total. You can therefore use whatever scheme is most natural. For example, here we define columns that occupy varying percentage widths of the row:
 
@@ -408,7 +473,13 @@ You can also use negative values to create space between elements. For example:
 :::
 ```
 
+::: light-content
 ![](images/layout-attrib-negative.png){fig-alt="Three elephant pictures arranged such that two pictures are side-by-side in the first row, and the third picture is underneath both of these. The picture on the left in the first row is captioned 'Surus' and the picture on the right is captioned 'Hanno'. The two pictures are separated by some whitespace. The picture underneath these two is captioned 'Lin Wang' and is wider and taller than the other two put together."}
+:::
+
+::: dark-content
+![](images/layout-attrib-negative-dark.png){fig-alt="Three elephant pictures arranged such that two pictures are side-by-side in the first row, and the third picture is underneath both of these. The picture on the left in the first row is captioned 'Surus' and the picture on the right is captioned 'Hanno'. The two pictures are separated by some whitespace. The picture underneath these two is captioned 'Lin Wang' and is wider and taller than the other two put together."}
+:::
 
 ### Vertical Alignment
 
@@ -422,7 +493,13 @@ If you have a layout with a row of images of differing heights, you can control 
 :::
 ```
 
+::: light-content
 ![](images/valign.png){fig-alt="Two pictures of elephants side by side. The picture on the left has the label 'Figure 1: Surus' underneath it. The picture on the right has the label 'Figure 2: Lin Wang' underneath it. The figure on the left is more than twice the width and height of the figure on the right."}
+:::
+
+::: dark-content
+![](images/valign-dark.png){fig-alt="Two pictures of elephants side by side. The picture on the left has the label 'Figure 1: Surus' underneath it. The picture on the right has the label 'Figure 2: Lin Wang' underneath it. The figure on the left is more than twice the width and height of the figure on the right."}
+:::
 
 Note that vertical alignment isn't limited to images, you can also vertically align any other elements that are included in a panel.
 

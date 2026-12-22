@@ -96,7 +96,7 @@
 
 ## Revealjs Format
 
-- Update to Reveal v4.3.1 (+ commit e281b32) to fix presentation scaling/zoom issues.
+- Update to Reveal v4.3.1 (+ commit [hakimel/reveal.js@e281b32](https://github.com/hakimel/reveal.js/commit/e281b3234e7991283ce4dcca705dd9a6a9ebe5d2)) to fix presentation scaling/zoom issues.
 - Improved title slide that uses normalized author and affiliation schema
 - Introduce template partials for RevealJS. You may provide partials for `title-slide.html` or `toc-slide.html`.
 - Ensure that `output-location` works properly in fenced divs

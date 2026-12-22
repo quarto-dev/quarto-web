@@ -38,9 +38,9 @@ One of the highlights of Typst is the ease of creating highly customized templat
 
 ::: {layout-ncol=4}
 
-![IEEE](images/typst-format-ieee.png){.lightbox group="custom-formats" fig-alt="Screenshot of a page showing a article styled according IEEE standards. The title is centered with authors below in two columns."}
+![IEEE](images/typst-format-ieee.png){.lightbox group="custom-formats" fig-alt="Screenshot of a page showing an article styled according to IEEE standards. The title is centered with authors below in two columns."}
 
-![Poster](images/typst-format-poster.png){.lightbox group="custom-formats" fig-alt="Screenshot of a poster in landscape orientiation. The poster includes a logo in the top right, a title in the top left, and content arranged in three columns."}
+![Poster](images/typst-format-poster.png){.lightbox group="custom-formats" fig-alt="Screenshot of a poster in landscape orientation. The poster includes a logo in the top right, a title in the top left, and content arranged in three columns."}
 
 ![Letter](images/typst-format-letter.png){.lightbox group="custom-formats" fig-alt="Screenshot of a page showing a letter. A sender address is across the top of the page, followed by a recipient address left justified. The body of the letter includes a subject line in bold."}
 
@@ -133,6 +133,21 @@ page-numbering: false
 ```
 
 {{< include /docs/output-formats/_document-options-begin.md >}}
+
+## Lists of Figures and Tables
+
+{{< prerelease-callout 1.11 >}}
+
+Use `lof: true` and `lot: true` to add a list of figures and a list of tables right after the table of contents. Subfigures are not listed separately, only the parent figure appears. The titles come from the `lof-title` and `lot-title` [crossref options](/docs/authoring/cross-reference-options.qmd#references), and default to the translation for the document's `lang`.
+
+``` yaml
+format: typst
+lof: true
+lot: true
+crossref:
+  lof-title: "Figures"
+  lot-title: "Tables"
+```
 
 ## Article Layout {#article-layout}
 
@@ -238,6 +253,30 @@ format:
 
 The `fancy` appearance integrates with [`_brand.yml`](/docs/authoring/brand.qmd), using your brand colors for theorem boxes.
 
+### Proofs, Remarks, and Solutions {#proofs-remarks-and-solutions}
+
+{{< prerelease-callout 1.11 >}}
+
+Blocks with the `.proof`, `.remark`, or `.solution` class use the same `theorem-appearance` setting. A class-only block is unnumbered. To number a block and refer to it elsewhere, give it a cross-reference identifier beginning with `prf-`, `rem-`, or `sol-`, respectively, and cite it with `@prf-example`, `@rem-example`, or `@sol-example`.
+
+For example, this document contains an unnumbered proof, a numbered proof, and a reference to the numbered proof:
+
+```{.markdown filename="document.qmd"}
+---
+format: typst
+---
+
+::: {.proof}
+An unnumbered proof.
+:::
+
+::: {#prf-example .proof}
+A numbered proof.
+:::
+
+See @prf-example.
+```
+
 ## Raw Typst 
 
 If you want to use raw `typst` markup, use a raw `typst` block. For example:
@@ -284,7 +323,7 @@ For example, here is a temperature heatmap using `gt` in R, and `pandas` in Pyth
 
 #### R - gt
 :::: {layout-ncol=2}
-![](images/typst-tables-gt-temps.png){height=200px}
+![](images/typst-tables-gt-temps.png){height=200px fig-alt="Table of January and June temperatures for 1920 to 1924, with each cell shaded from green for cooler values to orange for warmer values."}
 
 ````r
 ```{{r}}
@@ -295,7 +334,7 @@ For example, here is a temperature heatmap using `gt` in R, and `pandas` in Pyth
 
 #### Python - Pandas
 :::: {layout-ncol=2}
-![](images/typst-tables-pandas-temps.png){height=200px}
+![](images/typst-tables-pandas-temps.png){height=200px fig-alt="Table of January and June temperatures for 1920 to 1924, with each cell shaded from green for cooler values to orange for warmer values."}
 
 ````python
 ```{{python}}
@@ -353,7 +392,7 @@ It is not possible under Pandoc syntax to provide alt text for inline equations.
 
 ## Typst File (`.typ`)
 
-The rendering process produces a native Typst file (`.typ)` which is then compiled to PDF using the Typst CLI. This intermediate file is then automatically removed. If you want to preserve the `.typ` file, use the `keep-typ` option. For example:
+The rendering process produces a native Typst file (`.typ`) which is then compiled to PDF using the Typst CLI. This intermediate file is then automatically removed. If you want to preserve the `.typ` file, use the `keep-typ` option. For example:
 
 ``` yaml
 ---
@@ -415,7 +454,7 @@ format:
       location: right-top
       padding-right: 0.5in
       padding-top: 0.25in
-      alt: Alternate alternate text
+      alt: Alternate text
 ---
 ```
 
@@ -434,11 +473,24 @@ format:
 +--------------------------+------------------------------------------------------------------------------------------------------------------------------------------------+
 
 
-## Computation Figure Format
+## Image Formats
 
-Typst has great support for SVG graphics, so `format: typst` defaults to `fig-format: svg`. This configuration means executable code cells that produce images will produce `.svg` output. 
+### Static Images
 
-If you prefer to include raster graphics, set `fig-format` to another value, like for example: 
+Typst natively supports SVG, PNG, JPG/JPEG, GIF, and PDF image formats for static image includes. For example, you can include a PDF figure directly:
+
+``` markdown
+![My figure](figure.pdf)
+```
+
+The default extension for extension-less image paths (e.g. `![](elephant)`) is `.svg`.
+To use a different extension, set `default-image-extension` as described in [Multiformat Figures](/docs/authoring/figures.qmd#multiformat-figures).
+
+### Computation Figure Format
+
+Typst has great support for SVG graphics, so `format: typst` defaults to `fig-format: svg`. This configuration means executable code cells that produce images will produce `.svg` output.
+
+If you prefer to include raster graphics, set `fig-format` to another value, like for example:
 
 ```yaml
 format:

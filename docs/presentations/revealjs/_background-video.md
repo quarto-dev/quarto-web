@@ -13,5 +13,5 @@ For example:
 ``` markdown
 ## Slide Title {background-video="video.mp4" background-video-loop="true" background-video-muted="true"}
 
-This slides's background video will play in a loop with audio muted.
+This slide's background video will play in a loop with audio muted.
 ```

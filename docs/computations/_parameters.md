@@ -50,7 +50,7 @@ params:
 
 The parameters are available in the `params` list:
 
-````python
+````r
 ```{{r}}
 params$alpha
 ```
@@ -81,7 +81,7 @@ alpha
 
 ## Rendering
 
-To render using different parameters you can pass them on the command line using the `-P` flag (this works for both `.ipynb` or `.qmd` files):
+To render using different parameters you can pass them on the command line using the `-P` flag (this works for both `.ipynb` and `.qmd` files):
 
 ``` {.bash filename="Terminal"}
 quarto render {{< meta document >}}.ipynb -P alpha:0.2 -P ratio:0.3

@@ -105,9 +105,9 @@ See the article on [Quarto Publishing from R](https://quarto-dev.github.io/quart
 
 #### RStudio IDE
 
-If you are using the RStudio IDE, there is also support for push-button publishing to Posit Connect. Use the publish button <kbd>![](images/publish-button.png){width="23" height="20"}</kbd> from the source editor or viewer pane to publish a document or a website:
+If you are using the RStudio IDE, there is also support for push-button publishing to Posit Connect. Use the publish button <kbd>![](images/publish-button.png){width="23" height="20" fig-alt=""}</kbd> from the source editor or viewer pane to publish a document or a website:
 
-![](images/rstudio-publish.png){.border}
+![](images/rstudio-publish.png){.border fig-alt="Publish to RStudio Connect dialog with two options, Publish website with source code and Publish finished website only, the second of which is selected."}
 
 See the Connect documentation on [Publishing from the RStudio IDE](https://docs.rstudio.com/connect/user/publishing/) for additional details.
 
@@ -161,7 +161,7 @@ Connect users must have *at least* the `publisher` role in order to create new c
 
 On the **Content** page, there is a button near the top labeled **Publish**. Clicking on this button will expand a menu which contains an item called "Import from Git", which may be clicked to launch a new content wizard.
 
-![](images/import-from-git.png)
+![](images/import-from-git.png){fig-alt="Publish button menu open, with Import from Git listed above other options like R Markdown Document, Shiny App, and Jupyter Notebook."}
 
 You'll be prompted to provide your repository URL, branch to publish from, and target directory to publish from (e.g., the one containing your `manifest.json`).
 
@@ -225,11 +225,11 @@ Before creating the publish action, you need to ensure that your repository has 
 
 2.  Add the Connect API Key to your repository's action **Secrets** (accessible within repository **Settings**). You will see a **New repository secret** button at the top right:
 
-    ![](images/gh-new-repository-secret.png){.border}
+    ![](images/gh-new-repository-secret.png){.border fig-alt="The GitHub repository's Settings page, on the Secrets and variables > Actions view, showing the New repository secret button in the Repository secrets section."}
 
     Click the button and add the API Key from step 1 as a secret named `CONNECT_API_KEY`:
 
-    ![](images/gh-action-connect-secret.png){.border}
+    ![](images/gh-action-connect-secret.png){.border fig-alt="GitHub New secret form with the Name field set to CONNECT_API_KEY and the API key pasted into the Value field."}
 
 #### Publish Action
 
@@ -248,13 +248,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4 
+        uses: actions/checkout@{{< var github-actions.checkout >}} 
 
       - name: Set up Quarto
-        uses: quarto-dev/quarto-actions/setup@v2
+        uses: quarto-dev/quarto-actions/setup@{{< var github-actions.quarto-setup >}}
 
       - name: Render and Publish 
-        uses: quarto-dev/quarto-actions/publish@v2
+        uses: quarto-dev/quarto-actions/publish@{{< var github-actions.quarto-publish >}}
         with:
           target: connect
           CONNECT_SERVER: https://connect.example.com
@@ -292,21 +292,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4 
+        uses: actions/checkout@{{< var github-actions.checkout >}} 
 
       - name: Set up Quarto
-        uses: quarto-dev/quarto-actions/setup@v2
+        uses: quarto-dev/quarto-actions/setup@{{< var github-actions.quarto-setup >}}
         
       - name: Install Python and Dependencies
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@{{< var github-actions.setup-python >}}
         with:
-          python-version: '3.10'
+          python-version: '{{< var github-actions.versions.python >}}'
           cache: 'pip'
       - run: pip install jupyter
       - run: pip install -r requirements.txt
       
       - name: Render and Publish 
-        uses: quarto-dev/quarto-actions/publish@v2
+        uses: quarto-dev/quarto-actions/publish@{{< var github-actions.quarto-publish >}}
         with:
           target: connect
           CONNECT_SERVER: https://connect.example.com
@@ -330,23 +330,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4 
+        uses: actions/checkout@{{< var github-actions.checkout >}} 
 
       - name: Set up Quarto
-        uses: quarto-dev/quarto-actions/setup@v2
+        uses: quarto-dev/quarto-actions/setup@{{< var github-actions.quarto-setup >}}
         
       - name: Install R
-        uses: r-lib/actions/setup-r@v2
+        uses: r-lib/actions/setup-r@{{< var github-actions.setup-r >}}
         with:
-          r-version: '4.2.0'
+          r-version: '{{< var github-actions.versions.r >}}'
       
       - name: Install R Dependencies 
-        uses: r-lib/actions/setup-renv@v2
+        uses: r-lib/actions/setup-renv@{{< var github-actions.setup-renv >}}
         with:
           cache-version: 1
       
       - name: Render and Publish
-        uses: quarto-dev/quarto-actions/publish@v2
+        uses: quarto-dev/quarto-actions/publish@{{< var github-actions.quarto-publish >}}
         with:
           target: connect
           CONNECT_SERVER: https://connect.example.com
@@ -359,7 +359,7 @@ It's possible to have a Quarto project in a larger GitHub repository, where the 
 
 ``` yaml
 - name: Render and Publish
-  uses: quarto-dev/quarto-actions/publish@v2
+  uses: quarto-dev/quarto-actions/publish@{{< var github-actions.quarto-publish >}}
   with:
     target: connect
     path: subdirectory-to-use
@@ -371,7 +371,7 @@ By default, `quarto publish` will re-render your project before publishing it. H
 
 ``` yaml
 - name: Render and Publish
-  uses: quarto-dev/quarto-actions/publish@v2
+  uses: quarto-dev/quarto-actions/publish@{{< var github-actions.quarto-publish >}}
   with:
     target: connect
     render: false

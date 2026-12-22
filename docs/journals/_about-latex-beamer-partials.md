@@ -74,7 +74,7 @@ hypersetup.latex
 
 before-title.tex
 
-:   Appears in the document premable just before the title block. By default, this partial is empty.
+:   Appears in the document preamble just before the title block. By default, this partial is empty.
 
 title.tex
 

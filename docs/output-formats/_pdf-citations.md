@@ -6,7 +6,7 @@ format:
     cite-method: biblatex
 ```
 
-The default is to use `citeproc` (Pandoc's built in citation processor).
+The default is to use `citeproc` (Pandoc's built-in citation processor).
 
 See the main article on using [Citations](../authoring/citations.qmd) with Quarto for additional details on citation syntax, available bibliography formats, etc.
 

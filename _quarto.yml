@@ -1,46 +1,24 @@
 project:
-  type: website
+  type: quartoorg
   output-dir: _site
-  post-render:
-    - _tools/algolia-add-custom-attribute.ts
   resources:
     - "/docs/download/_download.json"
     - "/docs/download/_prerelease.json"
     - "/_redirects"
     - "/netlify.toml"
-    - "/docs/blog/posts/2024-07-02-beautiful-tables-in-typst/demo"
     - "/.well-known/atproto-did"
-
-highlight-style: a11y
 
 website:
   title: "Quarto"
-  image: "quarto-dark-bg.jpeg"
-  favicon: "favicon.png"
-  plausible-analytics:
-    path: _plausible.html
-  open-graph: true
-  twitter-card: true
+  favicon: "assets/images/favicon.png"
   site-url: https://quarto.org
   repo-url: https://github.com/quarto-dev/quarto-web
-  issue-url: https://github.com/quarto-dev/quarto-cli/issues/new/choose
-  repo-actions: [edit, issue]
-  page-navigation: true
-  bread-crumbs: true
+  issue-url: https://github.com/quarto-dev/quarto-cli/issues/new?template=documentation.yml
   llms-txt: true
-  search:
-    show-item-context: true
-    type: overlay
-    algolia:
-      index-name: prod_QUARTO
-      application-id: ZPJB5I1QN7
-      search-only-api-key: 49ee55c4d51cbb25a06182d9eef55814
-      analytics-events: true
-      show-logo: true
   page-footer:
     left: |
       Proudly supported by
-      [![](/images/Posit-Logos-2024_horiz-full-color.svg){fig-alt="Posit" width=65px .light-content}](https://posit.co) [![](/images/Posit-Logos-2024_horiz-full-color-white-text.svg){fig-alt="Posit" width=65px .dark-content}](https://posit.co)
+      [![](/assets/images/Posit-Logos-2024_horiz-full-color.svg){fig-alt="Posit" width=65px .light-content}![](/assets/images/Posit-Logos-2024_horiz-full-color-white-text.svg){fig-alt="Posit" width=65px .dark-content}](https://posit.co)
     center:
       - text: "About"
         href: about.qmd
@@ -58,14 +36,9 @@ website:
         href: https://github.com/quarto-dev/quarto-cli
         aria-label: Quarto GitHub
       - icon: rss
-        href: https://quarto.org/docs/blog/index.xml
-        aria-label: Quarto Blog RSS
+        href: https://opensource.posit.co/blog/index.xml
+        aria-label: Posit Open Source Blog RSS
   navbar:
-    background: light
-    logo: quarto.png
-    logo-alt: "Quarto logo."
-    title: false
-    collapse-below: lg
     left:
       - text: "Overview"
         href: index.qmd
@@ -80,7 +53,9 @@ website:
       - text: "Gallery"
         href: docs/gallery/index.qmd
       - text: "Blog"
-        href: docs/blog/index.qmd
+        icon: box-arrow-up-right
+        href: https://opensource.posit.co/blog/q/quarto/
+        aria-label: "external link"
       - text: "Help"
         menu:
           - text: "Report a Bug"
@@ -100,8 +75,8 @@ website:
         href: https://github.com/quarto-dev/quarto-cli
         text: Quarto GitHub
       - icon: rss
-        href: https://quarto.org/docs/blog/index.xml
-        text: Quarto Blog RSS
+        href: https://opensource.posit.co/blog/index.xml
+        text: Posit Open Source Blog RSS
 
   sidebar:
     - id: get-started
@@ -218,6 +193,7 @@ website:
                 - docs/tools/neovim.qmd
                 - docs/tools/text-editors.qmd
             - section: "Documents"
+              href: docs/output-formats/all-formats.qmd
               contents:
                 - section: "HTML"
                   contents:
@@ -228,19 +204,19 @@ website:
                     - docs/output-formats/html-lightbox-figures.qmd
                     - docs/output-formats/html-publishing.qmd
                     - docs/output-formats/html-accessibility.qmd
-                - section: "PDF"
+                - section: "PDF with LaTeX"
                   contents:
                     - docs/output-formats/pdf-basics.qmd
                     - docs/output-formats/pdf-engine.qmd
-                - section: "MS Word"
-                  contents:
-                    - docs/output-formats/ms-word.qmd
-                    - docs/output-formats/ms-word-templates.qmd
-                - section: "Typst"
+                - section: "PDF with Typst"
                   contents:
                     - docs/output-formats/typst.qmd
                     - text: "Custom Formats"
                       href: docs/output-formats/typst-custom.qmd
+                - section: "MS Word"
+                  contents:
+                    - docs/output-formats/ms-word.qmd
+                    - docs/output-formats/ms-word-templates.qmd
                 - section: "Markdown"
                   contents:
                     - docs/output-formats/gfm.qmd
@@ -455,6 +431,8 @@ website:
               href: docs/extensions/listing-formats.qmd
             - text: "Revealjs Extensions"
               href: docs/extensions/listing-revealjs.qmd
+            - text: "Engines"
+              href: docs/extensions/listing-engines.qmd
             - docs/extensions/managing.qmd
         - "---"
         - section: docs/extensions/creating.qmd
@@ -493,6 +471,7 @@ website:
           href: docs/reference/index.qmd
           contents:
             - section: "Formats"
+              href: docs/reference/formats/index.qmd
               contents:
                 - text: "HTML"
                   href: docs/reference/formats/html.qmd
@@ -586,6 +565,7 @@ website:
                 - text: "Observable"
                   href: docs/reference/cells/cells-ojs.qmd
             - section: "Projects"
+              href: docs/reference/projects/index.qmd
               contents:
                 - text: "Options"
                   href: docs/reference/projects/options.qmd
@@ -595,7 +575,8 @@ website:
                   href: docs/reference/projects/books.qmd
                 - text: "Manuscripts"
                   href: docs/reference/projects/manuscripts.qmd
-            - section: "More"
+            - section: "Metadata"
+              href: docs/reference/metadata/index.qmd
               contents:
                 - text: "Dates"
                   href: docs/reference/dates.qmd
@@ -682,39 +663,7 @@ website:
 
 bibliography: references.bib
 
-format:
-  html:
-    respect-user-color-scheme: true
-    toc: true
-    theme:
-      light: [cosmo, theme.scss]
-      dark: [cosmo, theme-dark.scss]
-    code-copy: true
-    code-overflow: wrap
-    css: styles.css
-    include-in-header:
-      - text: |
-          <script src="https://cdn.jsdelivr.net/gh/posit-dev/supported-by-posit/js/badge.min.js"
-            data-light-bg="#E8EDF2"
-            data-light-text="#404041"
-            data-light-lt="#ee6331"
-            data-light-gt="#447099"
-            data-dark-bg="#333333"
-            data-dark-lt="#ffffff"
-            data-dark-gt="#ffffff"></script>
-    include-after-body: js.html
-    grid:
-      sidebar-width: 250px
-      body-width: 900px
-      margin-width: 300px
-
-filters:
-  - filters/tools-tabset.lua
-  - filters/color-box.lua
-  - at: post-quarto
-    path: filters/include-dark.lua
-
-version: '1.9'
+version: '1.11'
 prerelease-subdomain: ''
 
 freeze: true

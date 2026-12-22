@@ -23,6 +23,7 @@ format:
 title: "Accessible Report"
 format:
   pdf:
+    documentclass: article
     pdf-standard: ua-2
 ---
 ```
@@ -103,6 +104,7 @@ format:
 ```yaml
 format:
   pdf:
+    documentclass: article
     pdf-standard: [a-4f, ua-2]
 ```
 :::
@@ -120,12 +122,58 @@ Although Quarto can't on its own guarantee accessibility requirements are met, m
 :::
 
 ::: {.content-visible when-meta="pdf-standard-latex-examples"}
-- **Document tagging**: Markdown provides the semantic structure to fulfill tagging requirements. Pandoc enables PDF tagging for LaTeX when you specify a standard that requires it (PDF/UA standards and PDF/A "a" variants like `a-2a`).
+- **Document tagging**: Markdown provides the semantic structure to fulfill tagging requirements. Pandoc enables PDF tagging for LaTeX when you specify a standard that requires it (PDF/UA standards and PDF/A "a" variants like `a-3a`). For archival output with tagging, use `[a-4f, ua-2]`; see [PDF/A and LaTeX Tagging](#pdf-a-latex-tagging).
 :::
 
 - **Alt text propagation**: Alt text from `fig-alt` attributes is passed through to the PDF for screen readers. See [Figures](/docs/authoring/figures.qmd#alt-text) for details on specifying alt text.
 
 Use validation (described below) to identify accessibility issues in your documents that may require manual attention.
+
+::: {.content-visible when-meta="pdf-standard-latex-examples"}
+### Document Class and Tagging {#pdf-document-class-tagging}
+
+Quarto's default [KOMA-Script](/docs/output-formats/pdf-basics.qmd#document-class) classes (`scrartcl` for documents, `scrreprt` for books) don't yet support LaTeX PDF tagging. When you set `pdf-standard` with a KOMA class, the PDF still renders, declares the standard, and can pass validation, but its structure tags are incomplete. For example, headings are tagged as plain paragraphs (`P`) instead of heading tags (`H2`, `H3`, ...), so screen reader users can't navigate the document by its headings.
+
+To get a correctly tagged PDF, for PDF/UA (`ua-2`) or a PDF/A "a" level (such as `a-3a`), use a standard LaTeX class:
+
+```yaml
+format:
+  pdf:
+    documentclass: article
+    pdf-standard: ua-2
+```
+
+For books, use `report` or `book` instead of `scrreprt` or `scrbook`.
+
+The same applies if you set a KOMA class explicitly. Switching to a standard class changes the page layout, and KOMA-only options, such as `DIV` in `classoption` or `\KOMAoption` commands, no longer have any effect.
+
+### PDF/A and LaTeX Tagging {#pdf-a-latex-tagging}
+
+For a tagged PDF that also meets an archival standard, combine `a-4f` with `ua-2`:
+
+```yaml
+format:
+  pdf:
+    documentclass: article
+    pdf-standard: [a-4f, ua-2]
+```
+
+PDF/A-4 and PDF/UA-2 are based on PDF 2.0, which LaTeX tagging needs for proper math tagging. With PDF/A-2 or PDF/A-3 levels, LaTeX produces PDF 1.7 instead. Tagged LaTeX output also embeds extra files in the PDF: by default two CSS files, `latex-list-css.html` and `latex-align-css.html`, and with LuaLaTeX, MathML files for display equations. `a-4f` and the PDF/A-3 levels allow these embedded files. PDF/A-2 levels (such as `a-2a`) and `a-4` only allow embedded files that are themselves PDF/A, so tagged output fails veraPDF validation against them. The LaTeX log warns `Embedded non-PDF files detected`.
+
+If you must use `a-2a` or `a-4`, you can stop LaTeX from embedding the CSS files:
+
+```yaml
+format:
+  pdf:
+    documentclass: article
+    pdf-standard: a-2a
+    include-in-header:
+      text: |
+        \tagpdfsetup{attach-css=false}
+```
+
+This is enough only for documents without display math. With LuaLaTeX, equations still embed MathML files and validation still fails.
+:::
 
 ### Validation with veraPDF
 

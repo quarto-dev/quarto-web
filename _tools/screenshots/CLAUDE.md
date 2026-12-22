@@ -32,6 +32,23 @@ Use `/screenshot` to walk through the process:
 5. Run `npm run capture` to produce the final image
 6. Verify output — iterate on manifest/example if needed
 
+## Manual Captures
+
+Some screenshots can't go through capture.js. They're registered in the
+manifest's `manual` array — name, output, the script that produces them, and
+why they're manual — so `npm run capture -- --list` and the listing tools show
+them, and `npm run capture -- --name <name>` points at the right script instead
+of failing.
+
+Current manual captures:
+
+- **axe-console** (`docs/output-formats/images/axe-console.png`) — the browser
+  DevTools console lives outside the page, so Playwright can't screenshot it.
+  `scripts/capture-axe-devtools.mjs` launches headed Chromium with DevTools
+  auto-opened (dock, panel, theme, and zoom preseeded via profile preferences)
+  and captures the OS window by window ID (macOS only). Prerequisites in the
+  script header.
+
 ## Tools
 
 | Tool | Role |
@@ -105,6 +122,22 @@ Applied after viewport resize, before cleanup/interactions/screenshot.
 Can be set per-screenshot in `capture.zoom` or globally in `defaults.zoom`.
 
 Example: `"zoom": 1.15` makes content 15% larger. About pages use 1.15.
+
+### Zoom as a 2x asset
+
+`capture.zoom` also doubles as the way to get a retina-resolution screenshot.
+The browser context is 1x (`newContext()` sets no `deviceScaleFactor`), so a
+capture is one image pixel per CSS pixel — fine for UI screenshots, visibly soft
+for dense small text on a HiDPI display.
+
+Pairing `"zoom": 2` with a doubled viewport renders the same layout at twice the
+pixel detail, so the image can be displayed at half its width and stay crisp.
+Line breaks and column widths are preserved, since the viewport is scaled by the
+same factor.
+
+`axe-report` uses this: viewport 2400x1800 with `"zoom": 2` yields a ~1638px-wide
+image that renders at the 900px body width. Do not "correct" that zoom back to 1
+— it is resolution, not sizing.
 
 ## Cleanup
 
